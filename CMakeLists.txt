@@ -245,6 +245,18 @@ target_link_libraries(ezremote_loader
 )
 set_target_properties(ezremote_loader PROPERTIES SKIP_BUILD_RPATH TRUE)
 
+find_program(PKG_ICON_CONVERT NAMES magick convert)
+if(NOT PKG_ICON_CONVERT)
+  message(FATAL_ERROR "Install ImageMagick to prepare the PS4 package icon")
+endif()
+execute_process(
+  COMMAND "${PKG_ICON_CONVERT}" "${CMAKE_SOURCE_DIR}/data/sce_sys/icon0.png" -resize 512x512! -strip "PNG24:${CMAKE_SOURCE_DIR}/data/sce_sys/icon0.tmp.png"
+  RESULT_VARIABLE PKG_ICON_RESULT)
+if(NOT PKG_ICON_RESULT EQUAL 0)
+  message(FATAL_ERROR "Failed to resize package icon")
+endif()
+file(RENAME "${CMAKE_SOURCE_DIR}/data/sce_sys/icon0.tmp.png" "${CMAKE_SOURCE_DIR}/data/sce_sys/icon0.png")
+
 add_self(ezremote_loader)
 add_pkg(ezremote_loader "${CMAKE_SOURCE_DIR}/data" "RMTC00001" "PKG Installer" "${APP_VERSION}" 32 0)
 
