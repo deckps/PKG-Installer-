@@ -2793,7 +2793,10 @@ namespace Windows
         ImGui::SetWindowFontScale(1.0f);
         ImGui::SetCursorPos(ImVec2(72,220));
         ImGui::PushStyleColor(ImGuiCol_Button,ImVec4(.64f,.43f,.07f,1));
-        ImGui::Button("Inicio",ImVec2(330,82));
+        ImGui::Button("##home_selected",ImVec2(330,82));
+        ImVec2 a=ImGui::GetItemRectMin(), b=ImGui::GetItemRectMax();
+        for(int i=0;i<70;i++){ float t=i/70.0f; float u=(i+1)/70.0f; d->AddRectFilled(ImVec2(a.x+8+(b.x-a.x-16)*t,a.y+5),ImVec2(a.x+8+(b.x-a.x-16)*u+1,b.y-5),IM_COL32(255-(int)(45*t),195-(int)(65*t),35,255)); }
+        d->AddText(ImVec2(a.x+100,a.y+22),IM_COL32(20,15,5,255),"Inicio");
         ImGui::PopStyleColor();
         ImGui::SetCursorPos(ImVec2(72,325));
         if(ImGui::Button("Gerenciar arquivos",ImVec2(330,82))) installer_home=false;
@@ -2803,6 +2806,7 @@ namespace Windows
         if(ImGui::Button("Configuracoes",ImVec2(330,82))) { installer_home=false; show_settings=true; }
         ImGui::SetCursorPos(ImVec2(72,800));
         if(ImGui::Button("Sair",ImVec2(330,82))) { installer_home=false; selected_action=ACTION_DISCONNECT_AND_EXIT; }
+        for(int i=22;i>0;i--) d->AddCircleFilled(ImVec2(1165,400),150+i*5,IM_COL32(255,174,22,3),64);
         d->AddRectFilled(ImVec2(1050,320),ImVec2(1280,495),IM_COL32(208,145,20,255),18);
         d->AddLine(ImVec2(1165,265),ImVec2(1165,405),gold,20);
         d->AddTriangleFilled(ImVec2(1110,375),ImVec2(1220,375),ImVec2(1165,440),gold);
@@ -2815,6 +2819,10 @@ namespace Windows
         ImGui::SetCursorPos(ImVec2(740,725));
         ImGui::Text("Porta configurada: %d",http_server_port);
         ImGui::SetCursorPos(ImVec2(740,790));
+        const bool running = svr != nullptr && svr->is_running();
+        d->AddCircleFilled(ImVec2(720,810),10,running ? IM_COL32(55,220,120,255) : IM_COL32(230,100,60,255));
+        ImGui::TextColored(running ? ImVec4(.25f,.9f,.48f,1) : ImVec4(.95f,.45f,.25f,1),"%s",running ? "Servidor HTTP ativo" : "Servidor HTTP inativo");
+        ImGui::SetCursorPos(ImVec2(740,850));
         ImGui::TextUnformatted("Acesse Downloads para acompanhar atividades.");
         ImGui::End();
     }
