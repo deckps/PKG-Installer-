@@ -2769,8 +2769,59 @@ namespace Windows
         }
     }
 
+
+    static bool installer_home = true;
+    static void InstallerHome()
+    {
+        ImGui::SetNextWindowPos(ImVec2(0,0));
+        ImGui::SetNextWindowSize(ImVec2(1920,1080));
+        ImGui::Begin("##InstallerHome", nullptr, ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoScrollbar);
+        ImDrawList *d = ImGui::GetWindowDrawList();
+        const ImU32 gold = IM_COL32(255,195,38,255);
+        d->AddRectFilled(ImVec2(0,0),ImVec2(1920,1080),IM_COL32(9,10,14,255));
+        for(int i=0;i<18;i++){
+            d->AddBezierCubic(ImVec2(0,900+i*9),ImVec2(550,570+i*9),ImVec2(1250,1280-i*8),ImVec2(1920,650+i*12),IM_COL32(220,153,25,18+i*2),2.0f);
+        }
+        d->AddRectFilled(ImVec2(48,180),ImVec2(430,945),IM_COL32(19,20,24,248),20);
+        d->AddRectFilled(ImVec2(465,180),ImVec2(1870,945),IM_COL32(20,21,26,245),24);
+        d->AddRect(ImVec2(465,180),ImVec2(1870,945),IM_COL32(105,83,36,255),24);
+        ImGui::SetCursorPos(ImVec2(65,55));
+        ImGui::SetWindowFontScale(1.65f);
+        ImGui::TextUnformatted("PKG");
+        ImGui::SameLine();
+        ImGui::TextColored(ImVec4(1,.76f,.15f,1),"Installer");
+        ImGui::SetWindowFontScale(1.0f);
+        ImGui::SetCursorPos(ImVec2(72,220));
+        ImGui::PushStyleColor(ImGuiCol_Button,ImVec4(.64f,.43f,.07f,1));
+        ImGui::Button("Inicio",ImVec2(330,82));
+        ImGui::PopStyleColor();
+        ImGui::SetCursorPos(ImVec2(72,325));
+        if(ImGui::Button("Gerenciar arquivos",ImVec2(330,82))) installer_home=false;
+        ImGui::SetCursorPos(ImVec2(72,430));
+        if(ImGui::Button("Downloads",ImVec2(330,82))) { installer_home=false; show_activities=true; }
+        ImGui::SetCursorPos(ImVec2(72,535));
+        if(ImGui::Button("Configuracoes",ImVec2(330,82))) { installer_home=false; show_settings=true; }
+        ImGui::SetCursorPos(ImVec2(72,800));
+        if(ImGui::Button("Sair",ImVec2(330,82))) { installer_home=false; selected_action=ACTION_DISCONNECT_AND_EXIT; }
+        d->AddRectFilled(ImVec2(1050,320),ImVec2(1280,495),IM_COL32(208,145,20,255),18);
+        d->AddLine(ImVec2(1165,265),ImVec2(1165,405),gold,20);
+        d->AddTriangleFilled(ImVec2(1110,375),ImVec2(1220,375),ImVec2(1165,440),gold);
+        ImGui::SetCursorPos(ImVec2(860,555));
+        ImGui::SetWindowFontScale(1.4f);
+        ImGui::TextUnformatted("PKG Installer");
+        ImGui::SetWindowFontScale(1.0f);
+        ImGui::SetCursorPos(ImVec2(740,650));
+        ImGui::TextUnformatted("Gerencie suas instalacoes pelo console.");
+        ImGui::SetCursorPos(ImVec2(740,725));
+        ImGui::Text("Porta configurada: %d",http_server_port);
+        ImGui::SetCursorPos(ImVec2(740,790));
+        ImGui::TextUnformatted("Acesse Downloads para acompanhar atividades.");
+        ImGui::End();
+    }
+
     void MainWindow()
     {
+        if (installer_home && !paused && selected_action == ACTION_NONE) { InstallerHome(); return; }
         Windows::SetupWindow();
         ImGuiIO &io = ImGui::GetIO();
         (void)io;
@@ -2778,6 +2829,7 @@ namespace Windows
 
         if (ImGui::Begin("Remote Client", nullptr, ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoScrollbar))
         {
+            if (ImGui::Button("Inicio PKG Installer")) { installer_home = true; }
             ConnectionPanel();
             ImGui::SetCursorPosY(ImGui::GetCursorPosY() + 3);
             BrowserPanel();
