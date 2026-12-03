@@ -1,4 +1,8 @@
 #include <SDL2/SDL.h>
+#include <sys/socket.h>
+#include <netinet/in.h>
+#include <arpa/inet.h>
+#include <unistd.h>
 #include <orbis/SystemService.h>
 #include <stdio.h>
 #include <algorithm>
@@ -2770,6 +2774,29 @@ namespace Windows
     }
 
 
+    static const char *InstallerLocalIP()
+    {
+        static char ip[INET_ADDRSTRLEN] = "Indisponivel";
+        static Uint32 last = 0;
+        Uint32 now = SDL_GetTicks();
+        if (last && now-last < 5000) return ip;
+        last = now;
+        snprintf(ip,sizeof(ip),"Indisponivel");
+        int fd = socket(AF_INET, SOCK_DGRAM, 0);
+        if (fd < 0) return ip;
+        sockaddr_in dst = {};
+        dst.sin_family = AF_INET;
+        dst.sin_port = htons(9);
+        inet_pton(AF_INET,"192.0.2.1",&dst.sin_addr);
+        if (connect(fd,(sockaddr*)&dst,sizeof(dst)) == 0) {
+            sockaddr_in local = {};
+            socklen_t len = sizeof(local);
+            if (getsockname(fd,(sockaddr*)&local,&len) == 0 && local.sin_addr.s_addr != 0)
+                inet_ntop(AF_INET,&local.sin_addr,ip,sizeof(ip));
+        }
+        close(fd);
+        return ip;
+    }
     static bool installer_home = true;
     static void InstallerHome()
     {
@@ -2817,7 +2844,7 @@ namespace Windows
         ImGui::SetCursorPos(ImVec2(740,650));
         ImGui::TextUnformatted("Gerencie suas instalacoes pelo console.");
         ImGui::SetCursorPos(ImVec2(740,725));
-        ImGui::Text("Porta configurada: %d",http_server_port);
+        ImGui::Text("IP: %s   |   Porta: %d",InstallerLocalIP(),http_server_port);
         ImGui::SetCursorPos(ImVec2(740,790));
         const bool running = svr != nullptr && svr->is_running();
         d->AddCircleFilled(ImVec2(720,810),10,running ? IM_COL32(55,220,120,255) : IM_COL32(230,100,60,255));
