@@ -56,6 +56,8 @@ jobs:
           cp -a smb/include/smb2 "$inc/"
           clone cy33hc/libnfs ps4 nfs
           cp -a nfs/include/nfsc "$inc/"
+          find nfs -type f -name 'libnfs-raw*.h' -exec cp -v {} "$inc/nfsc/" \;
+          test -s "$inc/nfsc/libnfs-raw-mount.h"
           clone libssh2/libssh2 libssh2-1.11.1 ssh
           cp ssh/include/*.h "$inc/"
           clone madler/zlib v1.3.1 zip
@@ -75,7 +77,7 @@ jobs:
           git clone --depth 1 https://github.com/cy33hc/ps4-libjbc.git jbc
           find jbc -name '*.h' -exec cp {} "$inc/" \;
           missing=0
-          for h in zlib.h zconf.h lexbor/html/parser.h json-c/json.h smb2/smb2.h nfsc/libnfs.h libssh2.h minizip/unzip.h archive.h archive_entry.h bzlib.h blake2.h lzma.h lz4.h openssl/ssl.h curl/curl.h; do
+          for h in zlib.h zconf.h lexbor/html/parser.h json-c/json.h smb2/smb2.h nfsc/libnfs.h nfsc/libnfs-raw-mount.h libssh2.h minizip/unzip.h archive.h archive_entry.h bzlib.h blake2.h lzma.h lz4.h openssl/ssl.h curl/curl.h; do
             if [ ! -s "$inc/$h" ]; then echo "::error::Missing header $h"; missing=1; fi
           done
           exit "$missing"
