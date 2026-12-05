@@ -206,3 +206,15 @@ jobs:
             data/daemon/ezremote_client_webui.self
             data/daemon/ezremote_client_webui.md5
           if-no-files-found: error
+      - name: Export native integration files
+        run: |
+          mkdir -p native-integration
+          cp -a build-headless native-integration/build
+          cp -a "$OPENORBIS/lib" native-integration/lib
+          cp -a "$OPENORBIS/include" native-integration/include
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ezremote-native-integration
+          path: native-integration/
+          if-no-files-found: error
