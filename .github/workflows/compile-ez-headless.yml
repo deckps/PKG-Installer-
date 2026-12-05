@@ -99,7 +99,7 @@ jobs:
           set(CMAKE_SYSROOT "$ENV{OPENORBIS}")
           set(CMAKE_C_FLAGS_INIT "-isystem $ENV{OPENORBIS}/include -fPIC")
           set(CMAKE_CXX_FLAGS_INIT "-isystem $ENV{OPENORBIS}/include -isystem $ENV{OPENORBIS}/include/c++/v1 -fPIC")
-          set(CMAKE_EXE_LINKER_FLAGS_INIT "-fuse-ld=lld -nostdlib -L$ENV{OPENORBIS}/lib -Wl,-T,$ENV{OPENORBIS}/link.x")
+          set(CMAKE_EXE_LINKER_FLAGS_INIT "-fuse-ld=lld -nostdlib -pie -L$ENV{OPENORBIS}/lib -Wl,-T,$ENV{OPENORBIS}/link.x,--eh-frame-hdr -Wl,-m,elf_x86_64 $ENV{OPENORBIS}/lib/crt1.o")
           function(add_self)
           endfunction()
           function(add_pkg target)
@@ -178,7 +178,15 @@ jobs:
                       print(f'{p}: {h}')
           PY
           set +e
-          ninja -C build-headless -k 0 -j4 ezremote_client_daemon_self 2>&1 | tee audit/build.log
+          ninja -C build-headless -k 0 -j4 ezremote_client_headless 2>&1 | tee audit/link.log
+          link_rc=${PIPESTATUS[0]}
+          if [ "$link_rc" -eq 0 ]; then
+            llvm-readelf -h -l -S build-headless/ezremote_client_headless | tee audit/elf.txt
+            ninja -C build-headless -k 0 -j4 ezremote_client_daemon_self 2>&1 | tee audit/build.log
+          else
+            cp audit/link.log audit/build.log
+            (exit "$link_rc")
+          fi
           rc=${PIPESTATUS[0]}
           set -e
           grep -E 'fatal error:|error:|undefined symbol' audit/build.log | sort -u > audit/errors.txt || true
