@@ -1,4 +1,4 @@
-name: Orbit OpenOrbis test
+name: PKG Installer OpenOrbis
 on:
   workflow_dispatch:
   push:
@@ -46,10 +46,30 @@ jobs:
           s = s.replace(old, "(void)provider_visible;")
           p.write_text(s)
           PY
+      - name: Apply launcher name and icon
+        run: |
+          python3 -m pip install --break-system-packages Pillow
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          from PIL import Image, ImageOps
+          root = Path("orbit-source/app/sce_sys")
+          p = root / "param.json"
+          data = json.loads(p.read_text())
+          for value in data["localizedParameters"].values():
+              if isinstance(value, dict):
+                  value["titleName"] = "PKG Installer"
+          data["titleId"] = "ORBT00003"
+          data["contentId"] = "UP9000-ORBT00003_00-PKGINSTALLER0001"
+          data["appVersion"] = "01.00"
+          p.write_text(json.dumps(data, indent=2) + "\n")
+          im = Image.open("decks-ui/272672.png").convert("RGB")
+          ImageOps.fit(im, (512,512), method=Image.Resampling.LANCZOS).save(root / "icon0.png")
+          PY
       - name: Compile standalone reference app
         run: docker run --rm -v "$PWD/orbit-source:/work" -w /work/app orbit-app-build:0.2 make pkg ORBIT_PAYLOAD=none
       - uses: actions/upload-artifact@v4
         with:
-          name: decks-ui-preview-pkg
+          name: PKG-Installer-preview
           path: orbit-source/app/dist/*.pkg
           if-no-files-found: error
