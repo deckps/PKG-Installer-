@@ -1,0 +1,48 @@
+name: Validate PS4 libraries
+on:
+  workflow_dispatch:
+  push:
+    branches: [orbit-ui]
+    paths: ['.github/workflows/validate-ps4-libraries.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  validate:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: restored-ps4-libraries
+          run-id: 47489823364
+          github-token: ${{ github.token }}
+          path: ps4-libraries
+      - name: Validate archive architecture and required names
+        run: |
+          python3 - <<'PY'
+          import pathlib, subprocess, re
+          root=pathlib.Path('ps4-libraries')
+          libs=list(root.rglob('*.a'))
+          assert libs, 'No static archives'
+          for p in libs:
+              members=subprocess.check_output(['ar','t',str(p)],text=True).splitlines()
+              assert members, f'Empty archive: {p}'
+              result=subprocess.check_output(['readelf','-h',str(p)],text=True)
+              machines=re.findall(r'Machine:\s*(.*)',result)
+              assert machines and all('X86-64' in m for m in machines), f'Unexpected architecture: {p}'
+              print(p, len(members), 'x86-64 ELF')
+          required='crypto ssl curl lexbor bz2 lz4 nfs jbc ssh2 lzma minizip b2 smb2 json-c archive'.split()
+          names={p.name for p in libs}
+          missing=[n for n in required if 'lib'+n+'.a' not in names]
+          assert not missing, f'Missing archives: {missing}'
+          PY
+      - name: Check PS4 SDK system imports
+        run: |
+          curl -fL --retry 3 https://github.com/OpenOrbis/OpenOrbis-PS4-Toolchain/releases/download/v0.5.4/toolchain-llvm-18.tar.gz -o /tmp/sdk.tar.gz
+          mkdir -p /tmp/ps4sdk
+          tar -xzf /tmp/sdk.tar.gz -C /tmp/ps4sdk
+          for lib in SceBgft SceAppInstUtil SceNet; do
+            hit=$(find /tmp/ps4sdk -name "lib${lib}.a" -o -name "lib${lib}.so" | head -1)
+            test -n "$hit" || { echo "Missing $lib"; exit 1; }
+            echo "$lib: $hit"
+          done
