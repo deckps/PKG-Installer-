@@ -151,6 +151,20 @@ jobs:
           llvm-nm -A "$OPENORBIS/lib/libcrypto.a" | grep UI_OpenSSL || true
           # Fix missing standard declaration in original C source for this test only.
           sed -i '1i #include <ctype.h>' source/inifile.c
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("source/server/http_server.cpp")
+          s = p.read_text()
+          s = '#include <chrono>\n#include <atomic>\n' + s
+          s += '\nstatic std::atomic<long long> decks_last_ping{0};\n'
+          s += 'extern "C" void decks_mark_ping() { decks_last_ping.store(std::chrono::duration_cast<std::chrono::seconds>(std::chrono::steady_clock::now().time_since_epoch()).count()); }\n'
+          s += 'extern "C" int decks_client_connected() { auto t = decks_last_ping.load(); return t != 0 && std::chrono::duration_cast<std::chrono::seconds>(std::chrono::steady_clock::now().time_since_epoch()).count() - t <= 15; }\n'
+          s = 'extern "C" void decks_mark_ping();\n' + s
+          old = '        svr->Get("/",'
+          assert s.count(old) == 1
+          s = s.replace(old, '        svr->Get("/decks/heartbeat", [](const Request &, Response &res) { decks_mark_ping(); res.set_content("OK", "text/plain"); });\n' + old)
+          p.write_text(s)
+          PY
           cat >> source/main.cpp <<'CPP'
 
           #include <sys/socket.h>
