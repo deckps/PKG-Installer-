@@ -45,7 +45,7 @@ jobs:
         uses: actions/download-artifact@v4
         with:
           name: ezremote-native-integration
-          run-id: 47512119469
+          run-id: 47516418386
           github-token: ${{ github.token }}
           path: native-integration
       - name: Audit native integration inputs
@@ -72,7 +72,7 @@ jobs:
         uses: actions/download-artifact@v4
         with:
           name: ezremote-headless-test
-          run-id: 47499026188
+          run-id: 47516418386
           github-token: ${{ github.token }}
           path: ezremote-server
       - name: Stage server in application assets
@@ -127,6 +127,15 @@ jobs:
           cp -a native-integration orbit-source/app/native-integration
           python3 - <<'PY'
           from pathlib import Path
+          p=Path("orbit-source/app/src/main.cpp")
+          s=p.read_text()
+          anchor=Path("decks-ui/dashboard.inc").read_text()
+          assert s.count(anchor)==1
+          s='extern "C" int decks_start_http_only();\n'+s.replace(anchor, 'static const int decks_http_result = decks_start_http_only();\n(void)decks_http_result;\n'+anchor)
+          p.write_text(s)
+          PY
+          python3 - <<'PY'
+          from pathlib import Path
           p=Path("orbit-source/app/tools/build.sh")
           s=p.read_text()
           anchor='wrap_options=(--wrap=sceSystemServiceHideSplashScreen)'
@@ -161,6 +170,23 @@ jobs:
           grep -E '[[:space:]]T[[:space:]]ezremote_experimental_main$' native-symbols.txt
           llvm-nm --defined-only --demangle orbit-source/app/build/eboot.elf > native-symbols-demangled.txt
           grep -F 'HttpServer::Start(' native-symbols-demangled.txt
+          grep -E '[[:space:]]T[[:space:]]decks_start_http_only
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: native-symbol-verification
+          path: native-symbols*.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: experimental-native-link-log
+          path: native-link.log
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PKG-Installer-experimental-link-only
+          path: orbit-source/app/dist/*.pkg
+          if-no-files-found: error
+ native-symbols.txt
       - uses: actions/upload-artifact@v4
         if: always()
         with:
