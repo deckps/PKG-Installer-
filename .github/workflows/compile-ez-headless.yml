@@ -114,14 +114,12 @@ jobs:
           zarchive=$(find "$RUNNER_TEMP/zlib-build" -type f \( -name libz.a -o -name libzlibstatic.a -o -name libzstatic.a \) -print -quit)
           test -n "$zarchive"
           cp "$zarchive" "$OPENORBIS/lib/libz.a"
-          # Locate the original debug logger dependency before attempting to link.
-          find . "$OPENORBIS" -iname '*dbglogger*' -print
-          if [ ! -f "$OPENORBIS/lib/libdbglogger.a" ]; then
-            git clone --depth 1 https://github.com/OpenOrbis/OpenOrbis-PS4-Toolchain.git "$RUNNER_TEMP/oo-source"
-            find "$RUNNER_TEMP/oo-source" -iname '*dbglogger*' -print
-            hit=$(find "$RUNNER_TEMP/oo-source" -name libdbglogger.a -print -quit)
-            if [ -n "$hit" ]; then cp "$hit" "$OPENORBIS/lib/"; fi
-          fi
+          # Build the logger from the checked-out original server submodule.
+          logger=ps4-ezremote-server/source/dbglogger.c
+          test -f "$logger"
+          clang --target=x86_64-pc-freebsd12-elf --sysroot="$OPENORBIS" -isystem "$OPENORBIS/include" -I ps4-ezremote-server/source -fPIC -c "$logger" -o "$RUNNER_TEMP/dbglogger.o"
+          llvm-ar rcs "$OPENORBIS/lib/libdbglogger.a" "$RUNNER_TEMP/dbglogger.o"
+          llvm-nm "$OPENORBIS/lib/libdbglogger.a"
           # Fix missing standard declaration in original C source for this test only.
           sed -i '1i #include <ctype.h>' source/inifile.c
           cmake -G Ninja -S . -B build-headless -DCMAKE_TOOLCHAIN_FILE="$toolchain" -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
