@@ -155,6 +155,17 @@ jobs:
           PY
           docker run --rm -v "$PWD/orbit-source:/work" -w /work/app orbit-app-build:0.2 make pkg ORBIT_PAYLOAD=none 2>&1 | tee native-link.log
         shell: bash
+      - name: Verify linked EZ Remote symbols
+        run: |
+          llvm-nm --defined-only orbit-source/app/build/eboot.elf > native-symbols.txt
+          grep -E '[[:space:]]T[[:space:]]ezremote_experimental_main$' native-symbols.txt
+          llvm-nm --defined-only --demangle orbit-source/app/build/eboot.elf > native-symbols-demangled.txt
+          grep -F 'HttpServer::Start(' native-symbols-demangled.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: native-symbol-verification
+          path: native-symbols*.txt
       - uses: actions/upload-artifact@v4
         if: always()
         with:
