@@ -180,7 +180,7 @@ jobs:
 
           extern "C" int decks_http_listening()
           {
-              return HttpServer::svr && HttpServer::svr->is_running() ? 1 : 0;
+              return ::svr && ::svr->is_running() ? 1 : 0;
           }
 
           extern "C" int decks_start_http_only()
