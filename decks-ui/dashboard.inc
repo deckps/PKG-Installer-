@@ -14,13 +14,9 @@ d.glow({1220,960,1400,480},240,120,C::rgb(0x8200d9,0.55f));
 d.glow({650,340,620,90},45,110,C::rgb(0x8700d9,0.55f));
 const auto white=C::rgb(0xffffff);
 const auto purple=C::rgb(0xb52aff);
-d.circle(1810,95,42,purple);
-d.circle(1810,95,32,C::rgb(0x100619));
-d.circle(1810,95,12,white);
-for(int i=0;i<8;++i){
- float a=i*0.78539816f;
- d.line(1810+35*cosf(a),95+35*sinf(a),1810+48*cosf(a),95+48*sinf(a),12,white);
-}
+d.circle(942,1000,8,settings?C::rgb(0x55505e):purple);
+d.circle(978,1000,8,settings?purple:C::rgb(0x55505e));
+txt(settings?"< Inicio":"Configuracoes >",960,960,25,C::rgb(0xbcb4c8));
 if(!settings){
  const float left[]={830,300,960,370,960,485,830,415};
  const float right[]={960,370,1090,300,1090,415,960,485};
@@ -45,5 +41,5 @@ if(!settings){
 }else{
  txt("Configurações",960,350,68,white);
  txt("Servidor ainda não integrado",960,490,38,white);
- txt("Esquerda: voltar",960,850,32,white);
+ 
 }
