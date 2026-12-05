@@ -98,6 +98,9 @@ jobs:
           old = "app.update(provider_visible || store.provider_dialog_visible() ? InputFrame{} : input, dt, feedback);"
           assert s.count(old) == 1
           s = s.replace(old, "(void)provider_visible;")
+          for old in ("store.start();", "store.tick();"):
+              assert s.count(old) == 1, old
+              s = s.replace(old, "(void)0;")
           p.write_text(s)
           PY
       - name: Apply launcher name and icon
