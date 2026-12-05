@@ -110,7 +110,10 @@ jobs:
           # Build zlib for the same target, never use host archives.
           cmake -S "$RUNNER_TEMP/headers/zip" -B "$RUNNER_TEMP/zlib-build" -G Ninja -DCMAKE_TOOLCHAIN_FILE="$toolchain" -DZLIB_BUILD_EXAMPLES=OFF
           cmake --build "$RUNNER_TEMP/zlib-build" --target zlibstatic -j4
-          cp "$RUNNER_TEMP/zlib-build/libz.a" "$OPENORBIS/lib/"
+          find "$RUNNER_TEMP/zlib-build" -name "*.a" -print
+          zarchive=$(find "$RUNNER_TEMP/zlib-build" -type f \( -name libz.a -o -name libzlibstatic.a -o -name libzstatic.a \) -print -quit)
+          test -n "$zarchive"
+          cp "$zarchive" "$OPENORBIS/lib/libz.a"
           # Locate the original debug logger dependency before attempting to link.
           find . "$OPENORBIS" -iname '*dbglogger*' -print
           if [ ! -f "$OPENORBIS/lib/libdbglogger.a" ]; then
