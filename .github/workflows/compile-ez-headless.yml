@@ -153,6 +153,20 @@ jobs:
           sed -i '1i #include <ctype.h>' source/inifile.c
           cmake -G Ninja -S . -B build-headless -DCMAKE_TOOLCHAIN_FILE="$toolchain" -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
           mkdir -p audit
+          # Locate the Linux host packaging utility in the standalone SDK.
+          find "$RUNNER_TEMP/sdk" -iname '*fself*' -print
+          if [ ! -x "$OPENORBIS/bin/create-fself" ]; then
+            fself=$(find "$RUNNER_TEMP/sdk" -type f -name create-fself -print -quit)
+            if [ -z "$fself" ]; then
+              git clone --depth 1 https://github.com/OpenOrbis/OpenOrbis-PS4-Toolchain.git "$RUNNER_TEMP/oo-tools"
+              fself=$(find "$RUNNER_TEMP/oo-tools" -type f -name create-fself -print -quit)
+            fi
+            test -n "$fself"
+            mkdir -p "$OPENORBIS/bin"
+            install -m 755 "$fself" "$OPENORBIS/bin/create-fself"
+          fi
+          file "$OPENORBIS/bin/create-fself"
+          ls -l "$OPENORBIS/bin/create-fself"
           python3 - <<'PY' | tee audit/headers.txt
           import pathlib, re, os
           sdk=pathlib.Path(os.environ['OPENORBIS'])/'include'
