@@ -6,6 +6,7 @@ on:
     paths: ['orbit-source/**', 'decks-ui/**', '.github/workflows/orbit-openorbis.yml']
 permissions:
   contents: read
+  actions: read
 jobs:
   build:
     runs-on: ubuntu-24.04
@@ -40,6 +41,22 @@ jobs:
               hits=[p for p in paths if Path(p).name.startswith(('lib'+lib+'.',lib+'.'))]
               print(lib, ':', '; '.join(hits) if hits else 'NOT FOUND in scanned paths')
           PY
+      - name: Retrieve compiled EZ Remote server
+        uses: actions/download-artifact@v4
+        with:
+          name: ezremote-headless-test
+          run-id: 47499026188
+          github-token: ${{ github.token }}
+          path: ezremote-server
+      - name: Stage server in application assets
+        run: |
+          mkdir -p orbit-source/app/assets/ezremote
+          server=$(find ezremote-server -name ezremote_client_webui.self -type f -print -quit)
+          checksum=$(find ezremote-server -name ezremote_client_webui.md5 -type f -print -quit)
+          test -s "$server"
+          test -s "$checksum"
+          test "$(md5sum "$server" | cut -d' ' -f1)" = "$(tr -d '\r\n' < "$checksum")"
+          cp "$server" "$checksum" orbit-source/app/assets/ezremote/
       - name: Apply Decks dashboard
         run: |
           mkdir -p orbit-source/app/assets
@@ -80,6 +97,6 @@ jobs:
         run: docker run --rm -v "$PWD/orbit-source:/work" -w /work/app orbit-app-build:0.2 make pkg ORBIT_PAYLOAD=none
       - uses: actions/upload-artifact@v4
         with:
-          name: PKG-Installer-preview
+          name: PKG-Installer-integration-stage
           path: orbit-source/app/dist/*.pkg
           if-no-files-found: error
