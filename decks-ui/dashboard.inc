@@ -1,50 +1,49 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Deck's experimental dashboard using the Orbit rendering kit.
-static int deck_tab = 0;
-if (input.nav == Direction::left) deck_tab = (deck_tab + 3) % 4;
-if (input.nav == Direction::right) deck_tab = (deck_tab + 1) % 4;
+static bool settings = false;
+if(input.nav == Direction::right) settings = true;
+if(input.nav == Direction::left) settings = false;
 auto &d = frame.scene;
 using C = hui::gfx::Color;
 using R = hui::gfx::Rect;
 auto txt = [&](const char *s,float x,float y,float size,C c) {
-    orbit::ui::text(d,type.semibold,s,x,y,size,c);
+ orbit::ui::text(d,type.semibold,s,x,y,size,c,orbit::ui::Align::center);
 };
-d.gradient_rect({0,0,1920,1080},0,C::rgb(0x170b25),C::rgb(0x090510));
-d.glow({850,420,720,390},180,230,C::rgb(0x6900c9,0.24f));
-d.line(40,108,1880,108,2,C::rgb(0x9a39e8));
-d.line(40,978,1880,978,2,C::rgb(0x9a39e8));
-txt("PKG Installer",105,72,43,C::rgb(0xffffff));
-d.bordered_rect({455,30,100,49},10,C::rgb(0x170b25),2,C::rgb(0x69527c));
-txt("v1.0",473,64,27,C::rgb(0xffffff));
-const char *tabs[]={"Inicio","Conexao","Configuracoes","Sobre"};
-const float xs[]={680,910,1180,1570};
-const float ws[]={210,240,345,200};
-for(int i=0;i<4;++i){
- R r{xs[i],20,ws[i],72};
- if(i==deck_tab){d.glow(r,36,20,C::rgb(0xa000ff,0.55f));d.gradient_rect(r,36,C::rgb(0x5900a5),C::rgb(0xa719e9));}
- orbit::ui::text(d,type.semibold,tabs[i],r.cx(),66,35,C::rgb(0xffffff),orbit::ui::Align::center);
+d.gradient_rect({0,0,1920,1080},0,C::rgb(0x08030e),C::rgb(0x000000));
+d.glow({-600,-360,1400,480},240,120,C::rgb(0x8200d9,0.55f));
+d.glow({1220,960,1400,480},240,120,C::rgb(0x8200d9,0.55f));
+d.glow({650,340,620,90},45,110,C::rgb(0x8700d9,0.55f));
+const auto white=C::rgb(0xffffff);
+const auto purple=C::rgb(0xb52aff);
+d.circle(1810,95,42,purple);
+d.circle(1810,95,32,C::rgb(0x100619));
+d.circle(1810,95,12,white);
+for(int i=0;i<8;++i){
+ float a=i*0.78539816f;
+ d.line(1810+35*cosf(a),95+35*sinf(a),1810+48*cosf(a),95+48*sinf(a),12,white);
 }
-if(deck_tab==0){
- R status{140,400,760,140};
- d.glow(status,44,30,C::rgb(0x9e22ee,0.5f));
- d.bordered_rect(status,44,C::rgb(0x211035),3,C::rgb(0xa83df1));
- d.circle(220,470,19,C::rgb(0xf4b34b));
- txt("Servidor Inativo",270,490,60,C::rgb(0xf4b34b));
- txt("Integracao com o Deck's pendente",175,610,37,C::rgb(0xc9bcd8));
- // Load original artwork once, on the rendering thread.
- static std::uint32_t deck_art = 0;
- static bool deck_art_attempted = false;
- if (!deck_art_attempted) {
-   deck_art_attempted = true;
-   std::string bytes;
-   orbit::image::Pixels pixels;
-   if (hui::save::read_file(std::string(kAssets) + "/decks-background.webp", &bytes, 16 * 1024 * 1024) &&
-       orbit::image::decode(bytes, 1920, 1080, &pixels))
-       deck_art = textures.create(pixels);
- }
- if (deck_art) d.image(deck_art, R{940,165,980,780}, R{0.18f,0.0f,0.64f,1.0f}, C::rgb(0xffffff));
+if(!settings){
+ const float left[]={830,300,960,370,960,485,830,415};
+ const float right[]={960,370,1090,300,1090,415,960,485};
+ d.polygon(left,4,white); d.polygon(right,4,white);
+ const float li[]={842,322,948,382,948,464,842,404};
+ const float ri[]={972,382,1078,322,1078,404,972,464};
+ d.polygon(li,4,C::rgb(0x08030e));d.polygon(ri,4,C::rgb(0x08030e));
+ const float flap1[]={830,300,960,370,900,405,770,335};
+ const float flap2[]={960,370,1090,300,1150,335,1020,405};
+ d.polygon(flap1,4,white);d.polygon(flap2,4,white);
+ d.line(960,185,960,300,55,purple);
+ const float arrow[]={885,270,1035,270,960,350};
+ d.polygon(arrow,3,purple);
+ txt("PKG",780,605,100,white);
+ txt("Installer",1090,605,100,purple);
+ d.bordered_rect({480,665,960,100},25,C::rgb(0x08030e),3,purple);
+ txt("IP: --",730,730,44,white);
+ d.line(960,685,960,745,3,purple);
+ txt("Porta: --",1190,730,44,white);
+ d.circle(740,830,15,C::rgb(0xf4b34b));
+ txt("Servidor inativo",1000,846,40,white);
 }else{
- txt(tabs[deck_tab],145,270,60,C::rgb(0xffffff));
- txt(deck_tab==1?"Servidor ainda nao integrado":deck_tab==2?"Configuracoes indisponiveis nesta previa":"Deck's - previa visual v1.0",145,370,36,C::rgb(0xc9bcd8));
+ txt("Configurações",960,350,68,white);
+ txt("Servidor ainda não integrado",960,490,38,white);
+ txt("Esquerda: voltar",960,850,32,white);
 }
-txt("D-pad: navegar entre menus",75,1040,28,C::rgb(0xffffff));
