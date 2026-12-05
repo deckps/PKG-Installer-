@@ -59,6 +59,7 @@ jobs:
           clone libssh2/libssh2 libssh2-1.11.1 ssh
           cp ssh/include/*.h "$inc/"
           clone madler/zlib v1.3.1 zip
+          cp zip/zlib.h zip/zconf.h "$inc/"
           mkdir -p "$inc/minizip"
           cp zip/contrib/minizip/*.h "$inc/minizip/"
           clone libarchive/libarchive v3.7.7 archive
@@ -74,7 +75,7 @@ jobs:
           git clone --depth 1 https://github.com/cy33hc/ps4-libjbc.git jbc
           find jbc -name '*.h' -exec cp {} "$inc/" \;
           missing=0
-          for h in lexbor/html/parser.h json-c/json.h smb2/smb2.h nfsc/libnfs.h libssh2.h minizip/unzip.h archive.h archive_entry.h bzlib.h blake2.h lzma.h lz4.h openssl/ssl.h curl/curl.h; do
+          for h in zlib.h zconf.h lexbor/html/parser.h json-c/json.h smb2/smb2.h nfsc/libnfs.h libssh2.h minizip/unzip.h archive.h archive_entry.h bzlib.h blake2.h lzma.h lz4.h openssl/ssl.h curl/curl.h; do
             if [ ! -s "$inc/$h" ]; then echo "::error::Missing header $h"; missing=1; fi
           done
           exit "$missing"
