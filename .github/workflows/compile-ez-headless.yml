@@ -153,6 +153,36 @@ jobs:
           sed -i '1i #include <ctype.h>' source/inifile.c
           cat >> source/main.cpp <<'CPP'
 
+          #include <sys/socket.h>
+          #include <netinet/in.h>
+          #include <arpa/inet.h>
+
+          extern "C" const char *decks_local_ip()
+          {
+              static char ip[64] = "IP: --";
+              int fd = socket(AF_INET, SOCK_DGRAM, 0);
+              if (fd < 0) return ip;
+              sockaddr_in addr{};
+              addr.sin_family = AF_INET;
+              addr.sin_port = htons(9);
+              inet_pton(AF_INET, "192.0.2.1", &addr.sin_addr);
+              if (connect(fd, reinterpret_cast<sockaddr*>(&addr), sizeof(addr)) == 0) {
+                  socklen_t len = sizeof(addr);
+                  if (getsockname(fd, reinterpret_cast<sockaddr*>(&addr), &len) == 0) {
+                      char value[INET_ADDRSTRLEN]{};
+                      if (inet_ntop(AF_INET, &addr.sin_addr, value, sizeof(value)))
+                          snprintf(ip, sizeof(ip), "IP: %s", value);
+                  }
+              }
+              close(fd);
+              return ip;
+          }
+
+          extern "C" int decks_http_listening()
+          {
+              return HttpServer::svr && HttpServer::svr->is_running() ? 1 : 0;
+          }
+
           extern "C" int decks_start_http_only()
           {
               static std::atomic<bool> attempted{false};
