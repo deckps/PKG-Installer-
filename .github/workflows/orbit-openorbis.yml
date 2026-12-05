@@ -1,0 +1,27 @@
+name: Orbit OpenOrbis test
+on:
+  workflow_dispatch:
+  push:
+    branches: [orbit-ui]
+    paths: ['orbit-source/**', '.github/workflows/orbit-openorbis.yml']
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate Orbit source
+        run: |
+          test -f orbit-source/app/Dockerfile
+          test -f orbit-source/app/Makefile
+      - name: Build original Orbit environment
+        run: docker build -t orbit-app-build:0.2 orbit-source/app
+      - name: Compile standalone reference app
+        run: docker run --rm -v "$PWD/orbit-source:/work" -w /work/app orbit-app-build:0.2 make pkg ORBIT_PAYLOAD=none
+      - uses: actions/upload-artifact@v4
+        with:
+          name: orbit-reference-pkg
+          path: orbit-source/app/dist/*.pkg
+          if-no-files-found: error
