@@ -12,6 +12,18 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
+      - name: Fetch verified Orbit source bundle
+        run: |
+          curl -fL --retry 3 https://github.com/saawant12/orbit-store-ps4/releases/download/v0.2.0/orbit-store-0.2.0-source-bundle.zip -o /tmp/orbit.zip
+          echo '52769d2cba620aafa0ad9b11fdc400531b9ac102713e987a9197d20e08b90c65  /tmp/orbit.zip' | sha256sum -c -
+          unzip -q /tmp/orbit.zip -d /tmp/orbit-bundle
+          archive=$(find /tmp/orbit-bundle -name orbit-store-0.2.0-source.tar.gz -print -quit)
+          test -n "$archive"
+          mkdir -p /tmp/orbit-extracted
+          tar -xzf "$archive" -C /tmp/orbit-extracted
+          dockerfile=$(find /tmp/orbit-extracted -path '*/app/Dockerfile' -print -quit)
+          test -n "$dockerfile"
+          cp -a "$(dirname "$(dirname "$dockerfile")")" orbit-source
       - name: Validate Orbit source
         run: |
           test -f orbit-source/app/Dockerfile
