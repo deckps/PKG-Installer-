@@ -145,7 +145,9 @@ jobs:
               ez_libs+=("$native/lib/lib$lib.a")
           done
           for stub in libSceNet libSceBgft libSceAppInstUtil; do
-              stub_flags+=("$native/lib/$stub.so")
+              test -f "$native/lib/$stub.so"
+              cp "$native/lib/$stub.so" "$toolchain/lib/$stub.so"
+              stub_flags+=("$toolchain/lib/$stub.so")
           done
           wrap_options=(--wrap=sceSystemServiceHideSplashScreen --undefined=ezremote_experimental_main)''')
           s=s.replace('"$toolchain/lib/libclang_rt.builtins-x86_64.a" "$WEBP_ARCHIVE" \\', '"$toolchain/lib/libclang_rt.builtins-x86_64.a" "$WEBP_ARCHIVE" "${ez_libs[@]}" \\')
