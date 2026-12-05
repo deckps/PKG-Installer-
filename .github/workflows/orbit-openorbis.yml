@@ -122,8 +122,42 @@ jobs:
           PY
       - name: Compile standalone reference app
         run: docker run --rm -v "$PWD/orbit-source:/work" -w /work/app orbit-app-build:0.2 make pkg ORBIT_PAYLOAD=none
+      - name: Experimental native link (not for installation)
+        run: |
+          cp -a native-integration orbit-source/app/native-integration
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path("orbit-source/app/tools/build.sh")
+          s=p.read_text()
+          anchor='wrap_options=(--wrap=sceSystemServiceHideSplashScreen)'
+          assert s.count(anchor)==1
+          s=s.replace(anchor,'''native="$root/native-integration"
+          mapfile -t ez_objects < <(find "$native/objects" -name '*.obj' | sort)
+          test "${#ez_objects[@]}" -gt 20
+          ez_main=$(find "$native/objects" -name 'main.cpp.*.obj' -print -quit)
+          test -n "$ez_main"
+          llvm-objcopy --redefine-sym main=ezremote_experimental_main "$ez_main"
+          objects+=("${ez_objects[@]}")
+          ez_libs=()
+          for lib in dbglogger curl ssl crypto jbc json-c lexbor smb2 nfs minizip bz2 b2 lzma lz4 archive ssh2 z; do
+              ez_libs+=("$native/lib/lib$lib.a")
+          done
+          for stub in libSceNet libSceBgft libSceAppInstUtil; do
+              stub_flags+=("$native/lib/$stub.so")
+          done
+          wrap_options=(--wrap=sceSystemServiceHideSplashScreen --undefined=ezremote_experimental_main)''')
+          s=s.replace('"$toolchain/lib/libclang_rt.builtins-x86_64.a" "$WEBP_ARCHIVE" \\', '"$toolchain/lib/libclang_rt.builtins-x86_64.a" "$WEBP_ARCHIVE" "${ez_libs[@]}" \\')
+          p.write_text(s)
+          PY
+          docker run --rm -v "$PWD/orbit-source:/work" -w /work/app orbit-app-build:0.2 make pkg ORBIT_PAYLOAD=none 2>&1 | tee native-link.log
+        shell: bash
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: experimental-native-link-log
+          path: native-link.log
       - uses: actions/upload-artifact@v4
         with:
-          name: PKG-Installer-integration-stage
+          name: PKG-Installer-experimental-link-only
           path: orbit-source/app/dist/*.pkg
           if-no-files-found: error
