@@ -107,8 +107,34 @@ jobs:
           endfunction()
           EOF
           fi
-          cmake -G Ninja -S . -B build-headless -DCMAKE_TOOLCHAIN_FILE="$toolchain"
-          cmake --build build-headless --target ezremote_client_daemon_self -j4
+          # Fix missing standard declaration in original C source for this test only.
+          sed -i '1i #include <ctype.h>' source/inifile.c
+          cmake -G Ninja -S . -B build-headless -DCMAKE_TOOLCHAIN_FILE="$toolchain" -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
+          mkdir -p audit
+          python3 - <<'PY' | tee audit/headers.txt
+          import pathlib, re, os
+          sdk=pathlib.Path(os.environ['OPENORBIS'])/'include'
+          roots=[sdk,sdk/'c++/v1',pathlib.Path('source'),pathlib.Path('source/pugixml')]
+          for p in pathlib.Path('source').rglob('*'):
+              if p.suffix not in ('.c','.cpp','.h','.hpp'): continue
+              for h in re.findall(r'^\s*#\s*include\s*[<"]([^>"]+)[>"]',p.read_text(errors='replace'),re.M):
+                  if not any((r/h).is_file() for r in [p.parent,*roots]):
+                      print(f'{p}: {h}')
+          PY
+          set +e
+          ninja -C build-headless -k 0 -j4 ezremote_client_daemon_self 2>&1 | tee audit/build.log
+          rc=${PIPESTATUS[0]}
+          set -e
+          grep -E 'fatal error:|error:|undefined symbol' audit/build.log | sort -u > audit/errors.txt || true
+          cat audit/errors.txt
+          exit "$rc"
+      - name: Upload full dependency audit
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ezremote-dependency-audit
+          path: audit/
+          if-no-files-found: warn
       - uses: actions/upload-artifact@v4
         with:
           name: ezremote-headless-test
