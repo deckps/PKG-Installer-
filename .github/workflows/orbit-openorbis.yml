@@ -45,7 +45,7 @@ jobs:
         uses: actions/download-artifact@v4
         with:
           name: ezremote-native-integration
-          run-id: 47523809979
+          run-id: 47534253373
           github-token: ${{ github.token }}
           path: native-integration
       - name: Audit native integration inputs
@@ -72,7 +72,7 @@ jobs:
         uses: actions/download-artifact@v4
         with:
           name: ezremote-headless-test
-          run-id: 47523809979
+          run-id: 47534253373
           github-token: ${{ github.token }}
           path: ezremote-server
       - name: Stage server in application assets
@@ -134,9 +134,9 @@ jobs:
           s=p.read_text()
           anchor=Path("decks-ui/dashboard.inc").read_text()
           assert s.count(anchor)==1
-          dashboard=anchor.replace('txt("IP: --",730,730,44,white);','txt(decks_ip,730,730,44,white);').replace('d.circle(740,830,15,C::rgb(0xf4b34b));','d.circle(740,830,15,C::rgb(decks_ready ? 0x40d879 : 0xf4b34b));').replace('txt("Servidor ainda não iniciado",1000,846,40,white);','txt(decks_ready ? "Aguardando conexão..." : (decks_http_result == 0 ? "Iniciando servidor..." : "Falha ao iniciar servidor"),1000,846,40,white);')
+          dashboard=anchor.replace('txt("IP: --",730,730,44,white);','txt(decks_ip,730,730,44,white);').replace('d.circle(740,830,15,C::rgb(0xf4b34b));','d.circle(740,830,15,C::rgb(decks_connected ? 0x40d879 : 0xf4b34b));').replace('txt("Servidor ainda não iniciado",1000,846,40,white);','txt(decks_ready ? (decks_connected ? "Decks conectado" : "Aguardando conexão...") : (decks_http_result == 0 ? "Iniciando servidor..." : "Falha ao iniciar servidor"),1000,846,40,white);')
           assert dashboard != anchor
-          s='extern "C" int decks_start_http_only();\nextern "C" const char *decks_local_ip();\nextern "C" int decks_http_listening();\n'+s.replace(anchor, 'static const int decks_http_result = decks_start_http_only();\nstatic const char *decks_ip = decks_http_result == 0 ? decks_local_ip() : "IP: --";\nconst bool decks_ready = decks_http_result == 0 && decks_http_listening();\n'+dashboard)
+          s='extern "C" int decks_start_http_only();\nextern "C" const char *decks_local_ip();\nextern "C" int decks_http_listening();\nextern "C" int decks_client_connected();\n'+s.replace(anchor, 'static const int decks_http_result = decks_start_http_only();\nstatic const char *decks_ip = decks_http_result == 0 ? decks_local_ip() : "IP: --";\nconst bool decks_ready = decks_http_result == 0 && decks_http_listening();\nconst bool decks_connected = decks_ready && decks_client_connected();\n'+dashboard)
           p.write_text(s)
           PY
           python3 - <<'PY'
