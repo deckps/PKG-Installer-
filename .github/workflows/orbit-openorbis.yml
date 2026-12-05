@@ -41,6 +41,27 @@ jobs:
               hits=[p for p in paths if Path(p).name.startswith(('lib'+lib+'.',lib+'.'))]
               print(lib, ':', '; '.join(hits) if hits else 'NOT FOUND in scanned paths')
           PY
+      - name: Retrieve native integration objects
+        uses: actions/download-artifact@v4
+        with:
+          name: ezremote-native-integration
+          run-id: 47510305779
+          github-token: ${{ github.token }}
+          path: native-integration
+      - name: Audit native integration inputs
+        run: |
+          mkdir -p native-audit
+          find native-integration/build -name '*.o' | sort > native-audit/objects.txt
+          find native-integration/lib -name '*.a' | sort > native-audit/libraries.txt
+          test -s native-audit/objects.txt
+          test -s native-audit/libraries.txt
+          cp orbit-source/app/Makefile native-audit/Orbit-Makefile.txt
+          cp orbit-source/app/Dockerfile native-audit/Orbit-Dockerfile.txt
+          docker run --rm -v "$PWD/orbit-source:/work" -w /work/app orbit-app-build:0.2 make -n pkg ORBIT_PAYLOAD=none > native-audit/orbit-build-plan.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: native-link-input-audit
+          path: native-audit/
       - name: Retrieve compiled EZ Remote server
         uses: actions/download-artifact@v4
         with:
