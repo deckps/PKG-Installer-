@@ -30,6 +30,16 @@ jobs:
           test -f orbit-source/app/Makefile
       - name: Build original Orbit environment
         run: docker build -t orbit-app-build:0.2 orbit-source/app
+      - name: Audit EZ Remote dependencies
+        run: |
+          docker run --rm orbit-app-build:0.2 sh -c 'find /opt /usr/local /usr/lib /usr/include -type f \( -name "*.a" -o -name "*.so*" -o -name "*.h" \) 2>/dev/null | sort' > /tmp/sdk-files.txt
+          python3 - <<'PY'
+          from pathlib import Path
+          paths=Path('/tmp/sdk-files.txt').read_text().splitlines()
+          for lib in ['SceBgft','SceAppInstUtil','SceNet','curl','ssl','crypto','jbc','json-c','lexbor','smb2','nfs','minizip','bz2','b2','lzma','lz4','archive','ssh2','dbglogger','pthread','z']:
+              hits=[p for p in paths if Path(p).name.startswith(('lib'+lib+'.',lib+'.'))]
+              print(lib, ':', '; '.join(hits) if hits else 'NOT FOUND in scanned paths')
+          PY
       - name: Apply Decks dashboard
         run: |
           mkdir -p orbit-source/app/assets
