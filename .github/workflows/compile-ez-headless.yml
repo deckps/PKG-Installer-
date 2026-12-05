@@ -210,6 +210,18 @@ jobs:
         run: |
           mkdir -p native-integration
           cp -a build-headless native-integration/build
+          target=build-headless/CMakeFiles/ezremote_client_headless.dir
+          test -d "$target"
+          mkdir -p native-integration/objects
+          find "$target" -type f -name '*.o' -print0 | while IFS= read -r -d '' obj; do
+            rel="${obj#"$target"/}"
+            mkdir -p "native-integration/objects/$(dirname "$rel")"
+            cp "$obj" "native-integration/objects/$rel.obj"
+          done
+          find native-integration/objects -type f -name '*.obj' | sort | tee native-integration/object-manifest.txt
+          test "$(wc -l < native-integration/object-manifest.txt)" -gt 20
+          find native-integration/objects -name 'main.cpp.o.obj' | grep .
+          find native-integration/objects -name 'http_server.cpp.o.obj' | grep .
           cp -a "$OPENORBIS/lib" native-integration/lib
           cp -a "$OPENORBIS/include" native-integration/include
 
