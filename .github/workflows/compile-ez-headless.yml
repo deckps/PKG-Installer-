@@ -161,9 +161,18 @@ jobs:
               int net_rc = sceNetInit();
               if (net_rc != 0) return -4;
               sceNetPoolCreate("decks_http", NET_HEAP_SIZE, 0);
+              if (sceSysmoduleLoadModuleInternal(ORBIS_SYSMODULE_INTERNAL_SYSTEM_SERVICE) < 0) return -6;
+              if (sceSysmoduleLoadModuleInternal(ORBIS_SYSMODULE_INTERNAL_USER_SERVICE) < 0) return -7;
+              if (sceSysmoduleLoadModuleInternal(ORBIS_SYSMODULE_INTERNAL_BGFT) < 0) return -8;
+              if (sceSysmoduleLoadModuleInternal(ORBIS_SYSMODULE_INTERNAL_APP_INST_UTIL) < 0) return -9;
+              if (INSTALLER::Init() < 0) return -10;
               headless_mode = true;
               http_server_port = 8080;
-              return HttpServer::Start(false) ? 0 : -5;
+              if (!HttpServer::Start(false)) {
+                  INSTALLER::Exit();
+                  return -5;
+              }
+              return 0;
           }
           CPP
           cmake -G Ninja -S . -B build-headless -DCMAKE_TOOLCHAIN_FILE="$toolchain" -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
