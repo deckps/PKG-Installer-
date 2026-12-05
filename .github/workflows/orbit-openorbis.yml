@@ -45,7 +45,7 @@ jobs:
         uses: actions/download-artifact@v4
         with:
           name: ezremote-native-integration
-          run-id: 47521213441
+          run-id: 47523809979
           github-token: ${{ github.token }}
           path: native-integration
       - name: Audit native integration inputs
@@ -72,7 +72,7 @@ jobs:
         uses: actions/download-artifact@v4
         with:
           name: ezremote-headless-test
-          run-id: 47521213441
+          run-id: 47523809979
           github-token: ${{ github.token }}
           path: ezremote-server
       - name: Stage server in application assets
@@ -131,7 +131,9 @@ jobs:
           s=p.read_text()
           anchor=Path("decks-ui/dashboard.inc").read_text()
           assert s.count(anchor)==1
-          s='extern "C" int decks_start_http_only();\n'+s.replace(anchor, 'static const int decks_http_result = decks_start_http_only();\n(void)decks_http_result;\n'+anchor)
+          dashboard=anchor.replace('txt("IP: --",730,730,44,white);','txt(decks_ip,730,730,44,white);').replace('d.circle(740,830,15,C::rgb(0xf4b34b));','d.circle(740,830,15,C::rgb(decks_ready ? 0x40d879 : 0xf4b34b));').replace('txt("Servidor ainda não iniciado",1000,846,40,white);','txt(decks_ready ? "Aguardando conexão..." : (decks_http_result == 0 ? "Iniciando servidor..." : "Falha ao iniciar servidor"),1000,846,40,white);')
+          assert dashboard != anchor
+          s='extern "C" int decks_start_http_only();\nextern "C" const char *decks_local_ip();\nextern "C" int decks_http_listening();\n'+s.replace(anchor, 'static const int decks_http_result = decks_start_http_only();\nstatic const char *decks_ip = decks_http_result == 0 ? decks_local_ip() : "IP: --";\nconst bool decks_ready = decks_http_result == 0 && decks_http_listening();\n'+dashboard)
           p.write_text(s)
           PY
           python3 - <<'PY'
@@ -183,6 +185,6 @@ jobs:
           path: native-link.log
       - uses: actions/upload-artifact@v4
         with:
-          name: PKG-Installer-experimental-link-only
+          name: PKG-Installer-experimental-http-test
           path: orbit-source/app/dist/*.pkg
           if-no-files-found: error
