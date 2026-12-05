@@ -107,6 +107,18 @@ jobs:
           endfunction()
           EOF
           fi
+          # Build zlib for the same target, never use host archives.
+          cmake -S "$RUNNER_TEMP/headers/zip" -B "$RUNNER_TEMP/zlib-build" -G Ninja -DCMAKE_TOOLCHAIN_FILE="$toolchain" -DZLIB_BUILD_EXAMPLES=OFF
+          cmake --build "$RUNNER_TEMP/zlib-build" --target zlibstatic -j4
+          cp "$RUNNER_TEMP/zlib-build/libz.a" "$OPENORBIS/lib/"
+          # Locate the original debug logger dependency before attempting to link.
+          find . "$OPENORBIS" -iname '*dbglogger*' -print
+          if [ ! -f "$OPENORBIS/lib/libdbglogger.a" ]; then
+            git clone --depth 1 https://github.com/OpenOrbis/OpenOrbis-PS4-Toolchain.git "$RUNNER_TEMP/oo-source"
+            find "$RUNNER_TEMP/oo-source" -iname '*dbglogger*' -print
+            hit=$(find "$RUNNER_TEMP/oo-source" -name libdbglogger.a -print -quit)
+            if [ -n "$hit" ]; then cp "$hit" "$OPENORBIS/lib/"; fi
+          fi
           # Fix missing standard declaration in original C source for this test only.
           sed -i '1i #include <ctype.h>' source/inifile.c
           cmake -G Ninja -S . -B build-headless -DCMAKE_TOOLCHAIN_FILE="$toolchain" -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
