@@ -80,7 +80,31 @@ jobs:
           exit "$missing"
       - name: Configure and compile headless daemon
         run: |
-          cmake -S . -B build-headless -DCMAKE_TOOLCHAIN_FILE="$OPENORBIS/cmake/ps4.cmake"
+          toolchain=$(find "$OPENORBIS" -iname 'ps4.cmake' -print -quit)
+          if [ -z "$toolchain" ]; then
+            find "$OPENORBIS" -name '*.cmake' -print
+            echo "Standalone SDK lacks PacBrew CMake helpers; using explicit cross toolchain"
+            toolchain="$RUNNER_TEMP/ps4.cmake"
+            cat > "$toolchain" <<'EOF'
+          set(CMAKE_SYSTEM_NAME Generic)
+          set(CMAKE_SYSTEM_PROCESSOR x86_64)
+          set(CMAKE_C_COMPILER clang)
+          set(CMAKE_CXX_COMPILER clang++)
+          set(CMAKE_C_COMPILER_TARGET x86_64-pc-freebsd12-elf)
+          set(CMAKE_CXX_COMPILER_TARGET x86_64-pc-freebsd12-elf)
+          set(CMAKE_TRY_COMPILE_TARGET_TYPE STATIC_LIBRARY)
+          set(CMAKE_SYSROOT "$ENV{OPENORBIS}")
+          set(CMAKE_C_FLAGS_INIT "-isystem $ENV{OPENORBIS}/include -fPIC")
+          set(CMAKE_CXX_FLAGS_INIT "-isystem $ENV{OPENORBIS}/include -isystem $ENV{OPENORBIS}/include/c++/v1 -fPIC")
+          set(CMAKE_EXE_LINKER_FLAGS_INIT "-fuse-ld=lld -nostdlib -L$ENV{OPENORBIS}/lib -Wl,-T,$ENV{OPENORBIS}/link.x")
+          function(add_self)
+          endfunction()
+          function(add_pkg target)
+            add_custom_target(${target}_pkg)
+          endfunction()
+          EOF
+          fi
+          cmake -G Ninja -S . -B build-headless -DCMAKE_TOOLCHAIN_FILE="$toolchain"
           cmake --build build-headless --target ezremote_client_daemon_self -j4
       - uses: actions/upload-artifact@v4
         with:
