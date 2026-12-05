@@ -25,20 +25,24 @@ for(int i=0;i<4;++i){
  orbit::ui::text(d,type.semibold,tabs[i],r.cx(),66,35,C::rgb(0xffffff),orbit::ui::Align::center);
 }
 if(deck_tab==0){
- R status{140,400,840,140};
+ R status{140,400,760,140};
  d.glow(status,44,30,C::rgb(0x9e22ee,0.5f));
  d.bordered_rect(status,44,C::rgb(0x211035),3,C::rgb(0xa83df1));
  d.circle(220,470,19,C::rgb(0xf4b34b));
  txt("Servidor Inativo",270,490,60,C::rgb(0xf4b34b));
  txt("Integracao com o Deck's pendente",175,610,37,C::rgb(0xc9bcd8));
- const float top[]={1130,320,1510,225,1740,340,1370,435};
- const float left[]={1130,320,1370,435,1370,790,1130,665};
- const float front[]={1370,435,1740,340,1740,690,1370,790};
- d.polygon(top,4,C::rgb(0x9e35e9));d.polygon(left,4,C::rgb(0x50118c));d.polygon(front,4,C::rgb(0x7214b9));
- d.line(1540,470,1540,625,38,C::rgb(0xffffff));
- d.line(1470,570,1540,635,32,C::rgb(0xffffff));
- d.line(1610,550,1540,635,32,C::rgb(0xffffff));
- d.line(1460,690,1640,645,24,C::rgb(0xffffff));
+ // Load original artwork once, on the rendering thread.
+ static std::uint32_t deck_art = 0;
+ static bool deck_art_attempted = false;
+ if (!deck_art_attempted) {
+   deck_art_attempted = true;
+   std::string bytes;
+   orbit::image::Pixels pixels;
+   if (hui::save::read_file(std::string(kAssets) + "/decks-background.webp", &bytes, 16 * 1024 * 1024) &&
+       orbit::image::decode(bytes, 1920, 1080, &pixels))
+       deck_art = textures.create(pixels);
+ }
+ if (deck_art) d.image(deck_art, R{940,165,980,780}, R{0.18f,0.0f,0.64f,1.0f}, C::rgb(0xffffff));
 }else{
  txt(tabs[deck_tab],145,270,60,C::rgb(0xffffff));
  txt(deck_tab==1?"Servidor ainda nao integrado":deck_tab==2?"Configuracoes indisponiveis nesta previa":"Deck's - previa visual v1.0",145,370,36,C::rgb(0xc9bcd8));
