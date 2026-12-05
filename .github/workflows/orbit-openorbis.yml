@@ -32,6 +32,8 @@ jobs:
         run: docker build -t orbit-app-build:0.2 orbit-source/app
       - name: Apply Decks dashboard
         run: |
+          mkdir -p orbit-source/app/assets
+          cp decks-ui/272672.png orbit-source/app/assets/decks-background.webp
           python3 - <<'PY'
           from pathlib import Path
           p = Path("orbit-source/app/src/main.cpp")
