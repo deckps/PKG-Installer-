@@ -1,0 +1,91 @@
+name: Compile EZ Remote headless
+on:
+  workflow_dispatch:
+  push:
+    branches: [orbit-ui]
+    paths: ['.github/workflows/compile-ez-headless.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 2acb6835a8edf982d2289d29086057346b72be31
+          submodules: recursive
+      - name: Host and standalone SDK
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang lld llvm cmake ninja-build imagemagick curl git
+          curl -fL --retry 3 https://github.com/OpenOrbis/OpenOrbis-PS4-Toolchain/releases/download/v0.5.4/toolchain-llvm-18.tar.gz -o /tmp/sdk.tar.gz
+          mkdir -p "$RUNNER_TEMP/sdk"
+          tar -xzf /tmp/sdk.tar.gz -C "$RUNNER_TEMP/sdk"
+          header=$(find "$RUNNER_TEMP/sdk" -path '*/include/stdlib.h' -print -quit)
+          test -n "$header"
+          sdk=${header%/include/stdlib.h}
+          echo "OPENORBIS=$sdk" >> "$GITHUB_ENV"
+          echo "OO_PS4_TOOLCHAIN=$sdk" >> "$GITHUB_ENV"
+      - uses: actions/download-artifact@v4
+        with:
+          name: restored-ps4-libraries
+          run-id: 47489823364
+          github-token: ${{ github.token }}
+          path: ps4-libraries
+      - name: Install restored archives and available headers
+        run: |
+          find ps4-libraries -name '*.a' -exec cp -v {} "$OPENORBIS/lib/" \;
+          if [ -d ps4-libraries/PS4-OpenSSL-curl-test/include ]; then
+            cp -a ps4-libraries/PS4-OpenSSL-curl-test/include/. "$OPENORBIS/include/"
+          fi
+      - name: Restore dependency headers
+        run: |
+          set -eu
+          mkdir -p "$RUNNER_TEMP/headers"
+          cd "$RUNNER_TEMP/headers"
+          inc="$OPENORBIS/include"
+          clone() { git clone --depth 1 --branch "$2" "https://github.com/$1.git" "$3"; }
+          clone lexbor/lexbor v2.4.0 lexbor
+          cp -a lexbor/source/lexbor "$inc/"
+          clone json-c/json-c json-c-0.17-20230812 json
+          cmake -S json -B json-build -DCMAKE_SYSTEM_NAME=Generic -DCMAKE_C_COMPILER=clang -DCMAKE_C_FLAGS="--target=x86_64-pc-freebsd12-elf -isysroot $OPENORBIS -isystem $inc" -DCMAKE_TRY_COMPILE_TARGET_TYPE=STATIC_LIBRARY -DHAVE_SNPRINTF=1 -DHAVE_ISNAN=1 -DHAVE_ISINF=1 -DDISABLE_WERROR=ON -DBUILD_TESTING=OFF
+          mkdir -p "$inc/json-c"
+          cp json/*.h json-build/*.h "$inc/json-c/"
+          clone cy33hc/libsmb2 ps4 smb
+          cp -a smb/include/smb2 "$inc/"
+          clone cy33hc/libnfs ps4 nfs
+          cp -a nfs/include/nfsc "$inc/"
+          clone libssh2/libssh2 libssh2-1.11.1 ssh
+          cp ssh/include/*.h "$inc/"
+          clone madler/zlib v1.3.1 zip
+          mkdir -p "$inc/minizip"
+          cp zip/contrib/minizip/*.h "$inc/minizip/"
+          clone libarchive/libarchive v3.7.7 archive
+          cp archive/libarchive/archive.h archive/libarchive/archive_entry.h "$inc/"
+          clone libarchive/bzip2 bzip2-1.0.8 bz
+          cp bz/bzlib.h "$inc/"
+          clone BLAKE2/libb2 v0.98.1 b2
+          cp b2/src/blake2.h "$inc/"
+          clone tukaani-project/xz v5.6.4 xz
+          cp -a xz/src/liblzma/api/. "$inc/"
+          clone lz4/lz4 v1.9.4 lz4
+          cp lz4/lib/*.h "$inc/"
+          git clone --depth 1 https://github.com/cy33hc/ps4-libjbc.git jbc
+          find jbc -name '*.h' -exec cp {} "$inc/" \;
+          missing=0
+          for h in lexbor/html/parser.h json-c/json.h smb2/smb2.h nfsc/libnfs.h libssh2.h minizip/unzip.h archive.h archive_entry.h bzlib.h blake2.h lzma.h lz4.h openssl/ssl.h curl/curl.h; do
+            if [ ! -s "$inc/$h" ]; then echo "::error::Missing header $h"; missing=1; fi
+          done
+          exit "$missing"
+      - name: Configure and compile headless daemon
+        run: |
+          cmake -S . -B build-headless -DCMAKE_TOOLCHAIN_FILE="$OPENORBIS/cmake/ps4.cmake"
+          cmake --build build-headless --target ezremote_client_daemon_self -j4
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ezremote-headless-test
+          path: |
+            data/daemon/ezremote_client_webui.self
+            data/daemon/ezremote_client_webui.md5
+          if-no-files-found: error
