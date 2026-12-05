@@ -136,7 +136,9 @@ jobs:
           test "${#ez_objects[@]}" -gt 20
           ez_main=$(find "$native/objects" -name 'main.cpp.*.obj' -print -quit)
           test -n "$ez_main"
-          llvm-objcopy --redefine-sym main=ezremote_experimental_main "$ez_main"
+          objcopy_tool=$(command -v llvm-objcopy || command -v llvm-objcopy-18 || command -v objcopy)
+          test -n "$objcopy_tool"
+          "$objcopy_tool" --redefine-sym main=ezremote_experimental_main "$ez_main"
           objects+=("${ez_objects[@]}")
           ez_libs=()
           for lib in dbglogger curl ssl crypto jbc json-c lexbor smb2 nfs minizip bz2 b2 lzma lz4 archive ssh2 z; do
