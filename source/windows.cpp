@@ -2850,7 +2850,8 @@ namespace Windows
         d->AddCircleFilled(ImVec2(720,810),10,running ? IM_COL32(55,220,120,255) : IM_COL32(230,100,60,255));
         ImGui::TextColored(running ? ImVec4(.25f,.9f,.48f,1) : ImVec4(.95f,.45f,.25f,1),"%s",running ? "Servidor HTTP ativo" : "Servidor HTTP inativo");
         ImGui::SetCursorPos(ImVec2(740,850));
-        ImGui::TextUnformatted("Acesse Downloads para acompanhar atividades.");
+        const bool decks_connected = running && HttpServer::DecksConnected();
+        ImGui::TextColored(decks_connected ? ImVec4(.25f,.9f,.48f,1) : ImVec4(1,.76f,.15f,1), "%s", decks_connected ? "Conectado ao Decks" : "Aguardando conexao");
         ImGui::End();
     }
 
