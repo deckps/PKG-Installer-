@@ -2,6 +2,7 @@
 #include <unistd.h>
 #include <map>
 #include <atomic>
+#include <chrono>
 #include <mutex>
 #include <dirent.h>
 #include <sys/stat.h>
@@ -60,6 +61,9 @@ char compressed_file_path[1024];
 
 namespace HttpServer
 {
+    static std::atomic<long long> decks_last_seen{0};
+    static long long DecksNow() { return std::chrono::duration_cast<std::chrono::seconds>(std::chrono::steady_clock::now().time_since_epoch()).count(); }
+    bool DecksConnected() { auto last = decks_last_seen.load(); return last != 0 && DecksNow() - last < 15; }
     // Tiny synchronous helpers for the calls this process makes to its own
     // internal ezRemote Server port, using cpp-httplib directly.
     struct LocalHttpResponse
@@ -1315,6 +1319,7 @@ namespace HttpServer
     {
         CacheWebAssets();
 
+        svr->Get("/decks/heartbeat", [](const Request &, Response &res) { decks_last_seen.store(DecksNow()); res.set_content("OK", "text/plain"); });
         svr->Get("/", [&](const Request &req, Response &res)
                  { res.set_redirect("/index.html"); });
 
