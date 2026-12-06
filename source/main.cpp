@@ -251,7 +251,7 @@ int main(int argc, char *argv[])
 
 	// load common modules
 #ifndef EZREMOTE_HEADLESS_APP
-	if (sceSysmoduleLoadModuleInternal(ORBIS_SYSMODULE_IME_DIALOG) < 0) return 0;
+	if (sceSysmoduleLoadModule(ORBIS_SYSMODULE_IME_DIALOG) < 0) return 0;
 #endif
 	if (sceSysmoduleLoadModuleInternal(ORBIS_SYSMODULE_INTERNAL_SYSTEM_SERVICE) < 0) return 0;
 	if (sceSysmoduleLoadModuleInternal(ORBIS_SYSMODULE_INTERNAL_USER_SERVICE) < 0) return 0;
