@@ -210,8 +210,16 @@ jobs:
               if (sceSysmoduleLoadModuleInternal(ORBIS_SYSMODULE_INTERNAL_BGFT) < 0) return -8;
               if (sceSysmoduleLoadModuleInternal(ORBIS_SYSMODULE_INTERNAL_APP_INST_UTIL) < 0) return -9;
               if (INSTALLER::Init() < 0) return -10;
+              CONFIG::LoadConfig();
               headless_mode = true;
               http_server_port = 8080;
+              int32_t sys_lang = 0;
+              sceSystemServiceParamGetInt(ORBIS_SYSTEM_SERVICE_PARAM_ID_LANG, &sys_lang);
+              Lang::SetSystemLangIndex(sys_lang);
+              Lang::SetTranslation(sys_lang);
+              if (PAYLOAD::StartEzRemoteServer() < 0) {
+                  Util::Notify("EzRemoteServer failed to start; background downloads may be unavailable");
+              }
               if (!HttpServer::Start(false)) {
                   INSTALLER::Exit();
                   return -5;
