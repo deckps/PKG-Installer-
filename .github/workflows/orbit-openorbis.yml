@@ -191,3 +191,5 @@ jobs:
           name: PKG-Installer-experimental-http-test
           path: orbit-source/app/dist/*.pkg
           if-no-files-found: error
+
+# Rebuild verified OpenOrbis package for Decks heartbeat validation.
