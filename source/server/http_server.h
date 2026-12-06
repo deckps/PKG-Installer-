@@ -18,6 +18,7 @@ namespace HttpServer
     // server is stopped. Used by headless mode, which has no UI loop.
     // False when the server could not be started at all.
     bool Start(bool blocking = false);
+    bool DecksConnected();
     void Stop();
     bool AnyTransferRunning();
 }
