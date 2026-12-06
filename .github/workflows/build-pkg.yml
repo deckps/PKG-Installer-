@@ -1,31 +1,160 @@
-name: Build PKG Installer
+name: Build native PKG Installer
 on:
   workflow_dispatch:
   push:
     branches: [ezremote-native-base]
 permissions:
   contents: read
+  actions: read
 jobs:
   build:
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
         with:
           submodules: recursive
-      - name: Host dependencies
-        run: sudo apt-get update && sudo apt-get install -y clang lld cmake ninja-build imagemagick curl jq
-      - name: Install PacBrew SDK
-        shell: bash
+      - name: Host and standalone SDK
         run: |
-          set -euo pipefail
-          url=$(curl -fsSL https://api.github.com/repos/PacBrew/pacbrew-pacman/releases/latest | jq -r '.assets[] | select(.name | endswith(".deb")) | .browser_download_url' | head -n1)
-          test -n "$url"
-          curl -fL "$url" -o /tmp/pacbrew.deb
-          sudo apt-get install -y /tmp/pacbrew.deb
-          sudo pacbrew-pacman -Sy --noconfirm
-          sudo pacbrew-pacman -S --noconfirm ps4-openorbis ps4-openorbis-portlibs
-      - name: Build package
-        run: bash build_pkg.sh
+          sudo apt-get update
+          sudo apt-get install -y clang lld llvm cmake ninja-build imagemagick curl git
+          curl -fL --retry 3 https://github.com/OpenOrbis/OpenOrbis-PS4-Toolchain/releases/download/v0.5.4/toolchain-llvm-18.tar.gz -o /tmp/sdk.tar.gz
+          mkdir -p "$RUNNER_TEMP/sdk"
+          tar -xzf /tmp/sdk.tar.gz -C "$RUNNER_TEMP/sdk"
+          header=$(find "$RUNNER_TEMP/sdk" -path '*/include/stdlib.h' -print -quit)
+          test -n "$header"
+          sdk=${header%/include/stdlib.h}
+          echo "OPENORBIS=$sdk" >> "$GITHUB_ENV"
+          echo "OO_PS4_TOOLCHAIN=$sdk" >> "$GITHUB_ENV"
+      - uses: actions/download-artifact@v4
+        with:
+          name: restored-ps4-libraries
+          run-id: 47489823364
+          github-token: ${{ github.token }}
+          path: ps4-libraries
+      - name: Install restored archives and available headers
+        run: |
+          find ps4-libraries -name '*.a' -exec cp -v {} "$OPENORBIS/lib/" \;
+          if [ -d ps4-libraries/PS4-OpenSSL-curl-test/include ]; then
+            cp -a ps4-libraries/PS4-OpenSSL-curl-test/include/. "$OPENORBIS/include/"
+          fi
+      - name: Restore dependency headers
+        run: |
+          set -eu
+          mkdir -p "$RUNNER_TEMP/headers"
+          cd "$RUNNER_TEMP/headers"
+          inc="$OPENORBIS/include"
+          clone() { git clone --depth 1 --branch "$2" "https://github.com/$1.git" "$3"; }
+          clone lexbor/lexbor v2.4.0 lexbor
+          cp -a lexbor/source/lexbor "$inc/"
+          clone json-c/json-c json-c-0.17-20230812 json
+          cmake -S json -B json-build -DCMAKE_SYSTEM_NAME=Generic -DCMAKE_C_COMPILER=clang -DCMAKE_C_FLAGS="--target=x86_64-pc-freebsd12-elf -isysroot $OPENORBIS -isystem $inc" -DCMAKE_TRY_COMPILE_TARGET_TYPE=STATIC_LIBRARY -DHAVE_SNPRINTF=1 -DHAVE_ISNAN=1 -DHAVE_ISINF=1 -DDISABLE_WERROR=ON -DBUILD_TESTING=OFF
+          mkdir -p "$inc/json-c"
+          cp json/*.h json-build/*.h "$inc/json-c/"
+          clone cy33hc/libsmb2 ps4 smb
+          cp -a smb/include/smb2 "$inc/"
+          clone cy33hc/libnfs ps4 nfs
+          cp -a nfs/include/nfsc "$inc/"
+          find nfs -type f -name 'libnfs-raw*.h' -exec cp -v {} "$inc/nfsc/" \;
+          test -s "$inc/nfsc/libnfs-raw-mount.h"
+          clone libssh2/libssh2 libssh2-1.11.1 ssh
+          cp ssh/include/*.h "$inc/"
+          clone madler/zlib v1.3.1 zip
+          cp zip/zlib.h zip/zconf.h "$inc/"
+          mkdir -p "$inc/minizip"
+          cp zip/contrib/minizip/*.h "$inc/minizip/"
+          clone libarchive/libarchive v3.7.7 archive
+          cp archive/libarchive/archive.h archive/libarchive/archive_entry.h "$inc/"
+          clone libarchive/bzip2 bzip2-1.0.8 bz
+          cp bz/bzlib.h "$inc/"
+          clone BLAKE2/libb2 v0.98.1 b2
+          cp b2/src/blake2.h "$inc/"
+          clone tukaani-project/xz v5.6.4 xz
+          cp -a xz/src/liblzma/api/. "$inc/"
+          clone lz4/lz4 v1.9.4 lz4
+          cp lz4/lib/*.h "$inc/"
+          git clone --depth 1 https://github.com/cy33hc/ps4-libjbc.git jbc
+          find jbc -name '*.h' -exec cp {} "$inc/" \;
+          missing=0
+          for h in zlib.h zconf.h lexbor/html/parser.h json-c/json.h smb2/smb2.h nfsc/libnfs.h nfsc/libnfs-raw-mount.h libssh2.h minizip/unzip.h archive.h archive_entry.h bzlib.h blake2.h lzma.h lz4.h openssl/ssl.h curl/curl.h; do
+            if [ ! -s "$inc/$h" ]; then echo "::error::Missing header $h"; missing=1; fi
+          done
+          exit "$missing"
+      - name: Configure and compile native application
+        run: |
+          toolchain=$(find "$OPENORBIS" -iname 'ps4.cmake' -print -quit)
+          if [ -z "$toolchain" ]; then
+            find "$OPENORBIS" -name '*.cmake' -print
+            echo "Standalone SDK lacks PacBrew CMake helpers; using explicit cross toolchain"
+            toolchain="$RUNNER_TEMP/ps4.cmake"
+            cat > "$toolchain" <<'EOF'
+          set(CMAKE_SYSTEM_NAME Generic)
+          set(CMAKE_SYSTEM_PROCESSOR x86_64)
+          set(CMAKE_C_COMPILER clang)
+          set(CMAKE_CXX_COMPILER clang++)
+          set(CMAKE_C_COMPILER_TARGET x86_64-pc-freebsd12-elf)
+          set(CMAKE_CXX_COMPILER_TARGET x86_64-pc-freebsd12-elf)
+          set(CMAKE_TRY_COMPILE_TARGET_TYPE STATIC_LIBRARY)
+          set(CMAKE_SYSROOT "$ENV{OPENORBIS}")
+          set(CMAKE_C_FLAGS_INIT "-isystem $ENV{OPENORBIS}/include -fPIC")
+          set(CMAKE_CXX_FLAGS_INIT "-isystem $ENV{OPENORBIS}/include -isystem $ENV{OPENORBIS}/include/c++/v1 -fPIC")
+          set(CMAKE_EXE_LINKER_FLAGS_INIT "-fuse-ld=lld -nostdlib -pie -L$ENV{OPENORBIS}/lib -Wl,-T,$ENV{OPENORBIS}/link.x,--eh-frame-hdr -Wl,-m,elf_x86_64 $ENV{OPENORBIS}/lib/crt1.o")
+          function(add_self)
+          endfunction()
+          function(add_pkg target)
+            add_custom_target(${target}_pkg)
+          endfunction()
+          EOF
+          fi
+          # Build zlib for the same target, never use host archives.
+          cmake -S "$RUNNER_TEMP/headers/zip" -B "$RUNNER_TEMP/zlib-build" -G Ninja -DCMAKE_TOOLCHAIN_FILE="$toolchain" -DZLIB_BUILD_EXAMPLES=OFF
+          cmake --build "$RUNNER_TEMP/zlib-build" --target zlibstatic -j4
+          find "$RUNNER_TEMP/zlib-build" -name "*.a" -print
+          zarchive=$(find "$RUNNER_TEMP/zlib-build" -type f \( -name libz.a -o -name libzlibstatic.a -o -name libzstatic.a \) -print -quit)
+          test -n "$zarchive"
+          cp "$zarchive" "$OPENORBIS/lib/libz.a"
+          # Build the logger from the checked-out original server submodule.
+          logger=ps4-ezremote-server/source/dbglogger.c
+          test -f "$logger"
+          clang --target=x86_64-pc-freebsd12-elf --sysroot="$OPENORBIS" -isystem "$OPENORBIS/include" -I ps4-ezremote-server/source -fPIC -c "$logger" -o "$RUNNER_TEMP/dbglogger.o"
+          llvm-ar rcs "$OPENORBIS/lib/libdbglogger.a" "$RUNNER_TEMP/dbglogger.o"
+          llvm-nm "$OPENORBIS/lib/libdbglogger.a"
+          # Rebuild the matching PS4 OpenSSL port with UI support enabled.
+          git clone --depth 1 --branch OpenSSL_1_1_1-ps4 https://github.com/cy33hc/ps4-openssl.git "$RUNNER_TEMP/openssl-ui"
+          (
+            cd "$RUNNER_TEMP/openssl-ui"
+            export PS4SDK="$OPENORBIS" CC=clang CXX=clang++ AR=llvm-ar RANLIB=llvm-ranlib
+            export CFLAGS="--target=x86_64-pc-freebsd12-elf -D__PS4__ -D__OPENORBIS__ -D__ORBIS__ -DPS4 -D__BSD_VISIBLE -D_BSD_SOURCE -O2 -fPIC -isysroot $OPENORBIS -isystem $OPENORBIS/include"
+            ./Configure ps4-cross no-shared no-tests enable-ui-console
+            # The PS4 port hardcodes this define in its target flags.
+            # Use OpenSSL's own noninteractive UI implementation instead of
+            # enabling unsupported terminal APIs or inventing a stub.
+            grep -n 'UI_OpenSSL\|OPENSSL_NO_UI_CONSOLE' crypto/ui/ui_null.c crypto/ui/ui_openssl.c crypto/ui/ui_lib.c
+            python3 - <<'PY'
+          from pathlib import Path
+          p=Path('crypto/ui/ui_null.c')
+          s=p.read_text()
+          if 'UI_OpenSSL(' not in s:
+              assert 'UI_null(' in s
+              s += '\n#ifdef OPENSSL_NO_UI_CONSOLE\nconst UI_METHOD *UI_OpenSSL(void) { return UI_null(); }\n#endif\n'
+              p.write_text(s)
+          PY
+            make -j4 build_libs
+            llvm-nm --defined-only libcrypto.a > "$RUNNER_TEMP/crypto-symbols.txt"
+            grep -E '[[:space:]]T[[:space:]]UI_OpenSSL$' "$RUNNER_TEMP/crypto-symbols.txt"
+            cp libcrypto.a libssl.a "$OPENORBIS/lib/"
+            cp -a include/openssl/. "$OPENORBIS/include/openssl/"
+          )
+          # Rescan static dependencies after all consumers have been linked.
+          sed -i '/set_target_properties(ezremote_client_headless PROPERTIES/i target_link_libraries(ezremote_client_headless -Wl,--start-group curl ssl crypto ssh2 archive minizip z bz2 b2 lzma lz4 -Wl,--end-group)' CMakeLists.txt
+          llvm-nm -A "$OPENORBIS/lib/libcrypto.a" | grep UI_OpenSSL || true
+          # Fix missing standard declaration in original C source for this test only.
+          sed -i '1i #include <ctype.h>' source/inifile.c
+          # Compile native and daemon targets before packaging.
+          cmake -G Ninja -S . -B build -DCMAKE_TOOLCHAIN_FILE="$toolchain"
+          cmake --build build --target ezremote_client_nativeui_self ezremote_client_daemon_self -j4
+          cmake --build build --target ezremote_loader_pkg -j4
+          find build -name '*.pkg' -print
+          test -n "$(find build -name '*.pkg' -print -quit)"
       - uses: actions/upload-artifact@v4
         with:
           name: PKG-Installer
