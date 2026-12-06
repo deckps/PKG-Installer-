@@ -2800,57 +2800,27 @@ namespace Windows
     static bool installer_home = true;
     static void InstallerHome()
     {
+        ImGuiIO &io=ImGui::GetIO();
         ImGui::SetNextWindowPos(ImVec2(0,0));
-        ImGui::SetNextWindowSize(ImVec2(1920,1080));
+        ImGui::SetNextWindowSize(io.DisplaySize);
         ImGui::Begin("##InstallerHome", nullptr, ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoScrollbar);
-        ImDrawList *d = ImGui::GetWindowDrawList();
-        const ImU32 gold = IM_COL32(255,195,38,255);
-        d->AddRectFilled(ImVec2(0,0),ImVec2(1920,1080),IM_COL32(9,10,14,255));
-        for(int i=0;i<18;i++){
-            d->AddBezierCubic(ImVec2(0,900+i*9),ImVec2(550,570+i*9),ImVec2(1250,1280-i*8),ImVec2(1920,650+i*12),IM_COL32(220,153,25,18+i*2),2.0f);
-        }
-        d->AddRectFilled(ImVec2(48,180),ImVec2(430,945),IM_COL32(19,20,24,248),20);
-        d->AddRectFilled(ImVec2(465,180),ImVec2(1870,945),IM_COL32(20,21,26,245),24);
-        d->AddRect(ImVec2(465,180),ImVec2(1870,945),IM_COL32(105,83,36,255),24);
-        ImGui::SetCursorPos(ImVec2(65,55));
-        ImGui::SetWindowFontScale(1.65f);
-        ImGui::TextUnformatted("PKG");
-        ImGui::SameLine();
-        ImGui::TextColored(ImVec4(1,.76f,.15f,1),"Installer");
-        ImGui::SetWindowFontScale(1.0f);
-        ImGui::SetCursorPos(ImVec2(72,220));
-        ImGui::PushStyleColor(ImGuiCol_Button,ImVec4(.64f,.43f,.07f,1));
-        ImGui::Button("##home_selected",ImVec2(330,82));
-        ImVec2 a=ImGui::GetItemRectMin(), b=ImGui::GetItemRectMax();
-        for(int i=0;i<70;i++){ float t=i/70.0f; float u=(i+1)/70.0f; d->AddRectFilled(ImVec2(a.x+8+(b.x-a.x-16)*t,a.y+5),ImVec2(a.x+8+(b.x-a.x-16)*u+1,b.y-5),IM_COL32(255-(int)(45*t),195-(int)(65*t),35,255)); }
-        d->AddText(ImVec2(a.x+100,a.y+22),IM_COL32(20,15,5,255),"Inicio");
-        ImGui::PopStyleColor();
-        ImGui::SetCursorPos(ImVec2(72,325));
-        if(ImGui::Button("Gerenciar arquivos",ImVec2(330,82))) installer_home=false;
-        ImGui::SetCursorPos(ImVec2(72,430));
-        if(ImGui::Button("Downloads",ImVec2(330,82))) { installer_home=false; show_activities=true; }
-        ImGui::SetCursorPos(ImVec2(72,535));
-        if(ImGui::Button("Configuracoes",ImVec2(330,82))) { installer_home=false; show_settings=true; }
-        ImGui::SetCursorPos(ImVec2(72,800));
-        if(ImGui::Button("Sair",ImVec2(330,82))) { installer_home=false; selected_action=ACTION_DISCONNECT_AND_EXIT; }
-        for(int i=22;i>0;i--) d->AddCircleFilled(ImVec2(1165,400),150+i*5,IM_COL32(255,174,22,3),64);
-        d->AddRectFilled(ImVec2(1050,320),ImVec2(1280,495),IM_COL32(208,145,20,255),18);
-        d->AddLine(ImVec2(1165,265),ImVec2(1165,405),gold,20);
-        d->AddTriangleFilled(ImVec2(1110,375),ImVec2(1220,375),ImVec2(1165,440),gold);
-        ImGui::SetCursorPos(ImVec2(860,555));
-        ImGui::SetWindowFontScale(1.4f);
-        ImGui::TextUnformatted("PKG Installer");
-        ImGui::SetWindowFontScale(1.0f);
-        ImGui::SetCursorPos(ImVec2(740,650));
-        ImGui::TextUnformatted("Gerencie suas instalacoes pelo console.");
-        ImGui::SetCursorPos(ImVec2(740,725));
-        ImGui::Text("IP: %s   |   Porta: %d",InstallerLocalIP(),http_server_port);
-        ImGui::SetCursorPos(ImVec2(740,790));
-        const bool running = svr != nullptr && svr->is_running();
-        d->AddCircleFilled(ImVec2(720,810),10,running ? IM_COL32(55,220,120,255) : IM_COL32(230,100,60,255));
-        ImGui::TextColored(running ? ImVec4(.25f,.9f,.48f,1) : ImVec4(.95f,.45f,.25f,1),"%s",running ? "Servidor HTTP ativo" : "Servidor HTTP inativo");
-        ImGui::SetCursorPos(ImVec2(740,850));
-        ImGui::TextUnformatted("Acesse Downloads para acompanhar atividades.");
+        ImDrawList *d=ImGui::GetWindowDrawList();
+        float k=io.DisplaySize.y/820.0f;
+        float cx=io.DisplaySize.x*0.5f, cy=io.DisplaySize.y*0.5f;
+        auto p=[&](float x,float y){return ImVec2(cx+x*k,cy+y*k);};
+        auto quad=[&](float a,float b,float c,float e,float f,float g,float h,float i,ImU32 color){d->AddQuadFilled(p(a,b),p(c,e),p(f,g),p(h,i),color);};
+        const ImU32 purple=IM_COL32(147,51,234,255), light=IM_COL32(168,85,247,255), dark=IM_COL32(109,40,217,255);
+        d->AddRectFilled(ImVec2(0,0),io.DisplaySize,IM_COL32(0,0,0,255));
+        quad(-157,65,0,135,0,210,-157,140,purple);
+        quad(0,135,157,65,157,140,0,210,dark);
+        quad(-157,-25,-55,-68,-45,-54,-140,-10,light);
+        quad(157,-25,55,-68,45,-54,140,-10,light);
+        quad(-157,-5,-12,55,-55,110,-195,50,light);
+        quad(157,-5,12,55,55,110,195,50,purple);
+        d->AddRectFilled(p(-47,-230),p(47,-135),purple,12*k);
+        d->AddTriangleFilled(p(-100,-148),p(100,-148),p(0,-40),purple);
+        bool running=svr != nullptr && svr->is_running();
+        d->AddCircleFilled(p(0,275),10*k,!running?IM_COL32(239,68,68,255):HttpServer::DecksConnected()?IM_COL32(74,222,128,255):IM_COL32(234,179,8,255),32);
         ImGui::End();
     }
 
