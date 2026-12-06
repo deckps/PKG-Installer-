@@ -20,6 +20,7 @@ namespace HttpServer
     bool Start(bool blocking = false);
     void Stop();
     bool AnyTransferRunning();
+    bool DecksConnected();
 }
 
 #endif
