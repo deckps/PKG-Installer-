@@ -2,7 +2,7 @@ name: Build PKG Installer
 on:
   workflow_dispatch:
   push:
-    branches: [master]
+    branches: [ezremote-native-base]
 permissions:
   contents: read
 jobs:
