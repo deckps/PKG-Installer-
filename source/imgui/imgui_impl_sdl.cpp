@@ -521,7 +521,7 @@ static void ImGui_ImplSDL2_UpdateGamepads()
     if (!game_controller)
         return;
     io.BackendFlags |= ImGuiBackendFlags_HasGamepad;
-    uint64_t current_time = SDL_GetTicks64();
+    uint64_t current_time = SDL_GetTicks();
 
     // Simulate analog left stick as d-pad
     uint32_t down = 0;
