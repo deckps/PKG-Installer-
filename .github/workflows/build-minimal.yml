@@ -134,65 +134,7 @@ jobs:
           PY
             make -j4 build_libs
             llvm-nm --defined-only libcrypto.a > "$RUNNER_TEMP/crypto-symbols.txt"
-            grep -E '[[:space:]]T[[:space:]]UI_OpenSSL        shell: bash
-        run: |
-          set -euo pipefail
-          mkdir -p .sdk/libssl1
-          if ! ldconfig -p | grep -q 'libssl.so.1.1'; then
-            base=https://archive.ubuntu.com/ubuntu/pool/main/o/openssl
-            file=$(curl -fsSL "$base/" | grep -oE 'libssl1\.1_[^"<> ]+_amd64\.deb' | sort -Vu | tail -1)
-            test -n "$file"
-            curl -fL "$base/$file" -o /tmp/libssl1.deb
-            dpkg-deb -x /tmp/libssl1.deb /tmp/libssl1
-            find /tmp/libssl1 -type f -name '*.so.1.1' -exec cp {} .sdk/libssl1/ \;
-          fi
-      - name: Stage original 2.12 background server
-        shell: bash
-        run: |
-          set -euo pipefail
-          export DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=1
-          export LD_LIBRARY_PATH="$PWD/.sdk/libssl1:${LD_LIBRARY_PATH:-}"
-          curl -fL --retry 3 https://github.com/cy33hc/ps4-ezremote-client/releases/download/2.12/ezremote_client.pkg -o /tmp/original-ezremote.pkg
-          mkdir -p "$RUNNER_TEMP/original" data/daemon
-          "$OPENORBIS/bin/linux/PkgTool.Core" pkg_extract /tmp/original-ezremote.pkg "$RUNNER_TEMP/original"
-          server=$(find "$RUNNER_TEMP/original" -type f -name ezremote-server.elf -print -quit)
-          test -s "$server"
-          cp "$server" data/daemon/ezremote-server.elf
-          sha256sum data/daemon/ezremote-server.elf
-      - name: Compile native UI, daemon and package
-        shell: bash
-        run: |
-          set -euo pipefail
-          sed -i '1i #include <ctype.h>' source/inifile.c
-          # The updated system-service header uses the C99 bool type.
-          sed -i '1i #include <stdbool.h>' "$OPENORBIS/include/orbis/SystemService.h"
-          # Build the genuine logger from the pinned server submodule with
-          # the same target compiler as the client, rather than a host stub.
-          sed -i '/^add_executable(ezremote_client /i add_library(dbglogger STATIC ps4-ezremote-server/source/dbglogger.c)' CMakeLists.txt
-          export DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=1
-          export LD_LIBRARY_PATH="$PWD/.sdk/libssl1:${LD_LIBRARY_PATH:-}"
-          cmake -S . -B build -DCMAKE_TOOLCHAIN_FILE="$OPENORBIS/cmake/ps4.cmake"
-          bash scripts/make_daemon_sfo.sh "$OPENORBIS"
-          # PacBrew invokes ld.lld directly; -Xlinker is a compiler-driver
-          # option and must not be forwarded to the raw linker.
-          python3 - <<'PY'
-          from pathlib import Path
-          import re
-          for p in Path('build').rglob('link.txt'):
-              s = p.read_text()
-              if re.search(r'(?:^|[/\s])ld(?:\.lld)?(?:\s|$)', s) and '-Xlinker' in s:
-                  print('Correcting raw linker invocation:', p)
-                  s = re.sub(r'(?<!\S)-Xlinker\s+', '', s)
-                  p.write_text(s)
-          PY
-          cmake --build build --target ezremote_loader_pkg -j8 --verbose
-          test -n "$(find build -name '*.pkg' -print -quit)"
-      - uses: actions/upload-artifact@v4
-        with:
-          name: PKG-Installer-minimal-test
-          path: build/*.pkg
-          if-no-files-found: error
- "$RUNNER_TEMP/crypto-symbols.txt"
+            grep -E '[[:space:]]T[[:space:]]UI_OpenSSL$' "$RUNNER_TEMP/crypto-symbols.txt"
             cp libcrypto.a libssl.a "$OPENORBIS/lib/"
             cp -a include/openssl/. "$OPENORBIS/include/openssl/"
           )
