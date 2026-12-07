@@ -1,0 +1,38 @@
+name: Limpeza temporaria PKG Installer
+on:
+  workflow_dispatch:
+    inputs:
+      confirmacao:
+        description: 'Digite APAGAR para executar; vazio apenas lista'
+        required: false
+        default: ''
+        type: string
+permissions:
+  actions: write
+  contents: read
+jobs:
+  cleanup:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      CONFIRM: ${{ inputs.confirmacao }}
+    steps:
+      - name: Limpar testes anteriores preservando Minimal 5
+        shell: bash
+        run: |
+          set -euo pipefail
+          repo=deckps/PKG-Installer-
+          gh api --paginate "repos/$repo/actions/runs?per_page=100" --jq '.workflow_runs[] | [.id,.status,.workflow_id,.head_branch,.conclusion] | @tsv' > runs.tsv
+          grep -q $'^47805398513\tcompleted\t443988920\tpkg-installer-minimal\tsuccess$' runs.tsv
+          awk '$1 < 47805398513 && $2 == "completed"' runs.tsv > targets.tsv
+          cat targets.tsv
+          echo "Total: $(wc -l < targets.tsv)"
+          if [[ "$CONFIRM" != APAGAR ]]; then
+            echo "Simulacao: nada excluido."
+            exit 0
+          fi
+          while read -r id rest; do
+            [[ "$id" =~ ^[0-9]+$ && "$id" -lt 47805398513 ]]
+            gh api --method DELETE "repos/$repo/actions/runs/$id"
+            echo "Excluido $id"
+          done < targets.tsv
