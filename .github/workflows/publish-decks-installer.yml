@@ -1,0 +1,43 @@
+name: Publish verified PKG Installer
+on:
+  push:
+    branches: [master]
+    paths: ['.github/workflows/publish-decks-installer.yml']
+  workflow_dispatch:
+permissions:
+  actions: read
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Retrieve exact successful Minimal build
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/16052967470/zip" > "$RUNNER_TEMP/installer.zip"
+          echo "5b4e313608879dcdca2c36101982a52a4edb00e27e46befa1170df468ef3fad9  $RUNNER_TEMP/installer.zip" | sha256sum -c -
+          python3 - <<'PY'
+          import zipfile, os, shutil
+          path=os.environ['RUNNER_TEMP']
+          with zipfile.ZipFile(path+'/installer.zip') as z:
+              files=[f for f in z.infolist() if not f.is_dir() and f.filename.lower().endswith('.pkg')]
+              assert len(files)==1, 'Expected exactly one PKG'
+              with z.open(files[0]) as src, open(path+'/PKG-Installer.pkg','wb') as dst:
+                  assert src.read(4)==b'\x7fCNT', 'Invalid PS4 PKG'
+                  dst.write(b'\x7fCNT')
+                  shutil.copyfileobj(src,dst)
+          PY
+          test -s "$RUNNER_TEMP/PKG-Installer.pkg"
+      - name: Publish direct PKG download
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag=decks-installer-minimal-5
+          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$tag" "$RUNNER_TEMP/PKG-Installer.pkg" --repo "$GITHUB_REPOSITORY"
+          else
+            gh release create "$tag" "$RUNNER_TEMP/PKG-Installer.pkg" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Decks PKG Installer — Minimal #5" --notes "Original PKG from successful Actions run 47805398513; no installer source changes." --latest=false
+          fi
