@@ -106,6 +106,7 @@ int BaseClient::Rmdir(const std::string &path, bool recursive)
 
 int BaseClient::Size(const std::string &path, uint64_t *size)
 {
+    snprintf(this->response, sizeof(this->response), "HTTP HEAD size check failed");
     Headers headers;
     SetCookies(headers);
 
@@ -126,6 +127,7 @@ int BaseClient::Size(const std::string &path, uint64_t *size)
 
             if (auto range_res = client->Get(GetFullPath(path), headers))
             {
+                snprintf(this->response, sizeof(this->response), "HEAD HTTP 405; range probe HTTP %d; Content-Range %s", range_res->status, range_res->has_header("Content-Range") ? "present" : "absent");
                 if (HTTP_SUCCESS(range_res->status))
                 {
                     if (range_res->has_header("Content-Range"))
@@ -140,15 +142,19 @@ int BaseClient::Size(const std::string &path, uint64_t *size)
                     }
                 }
             }
+            else
+            {
+                snprintf(this->response, sizeof(this->response), "HEAD HTTP 405; range probe transport error: %s", httplib::to_string(range_res.error()).c_str());
+            }
         }
         else
         {
-            sprintf(this->response, "%d - %s", res->status, detail::status_message(res->status));
+            snprintf(this->response, sizeof(this->response), "HEAD HTTP %d; Content-Length %s", res->status, res->has_header("Content-Length") ? "present" : "absent");
         }
     }
     else
     {
-        sprintf(this->response, "%s", httplib::to_string(res.error()).c_str());
+        snprintf(this->response, sizeof(this->response), "HEAD transport error: %s", httplib::to_string(res.error()).c_str());
     }
     return 0;
 }
