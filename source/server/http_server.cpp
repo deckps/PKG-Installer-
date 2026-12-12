@@ -4541,7 +4541,7 @@ namespace HttpServer
 
             if (!filehost->IsValidUrl())
             {
-                failed(res, 200, lang_strings[STR_INVALID_URL]);
+                failed(res, 200, std::string("Diagnostic: URL validation - ") + lang_strings[STR_INVALID_URL]);
                 return;
             }
 
@@ -4558,7 +4558,7 @@ namespace HttpServer
             if (download_url.empty())
             {
                 activity.fail(lang_strings[STR_CANT_EXTRACT_URL_MSG]);
-                failed(res, 200, lang_strings[STR_CANT_EXTRACT_URL_MSG]);
+                failed(res, 200, std::string("Diagnostic: host URL resolution - ") + lang_strings[STR_CANT_EXTRACT_URL_MSG]);
                 return;
             }
             delete(filehost);
@@ -4576,7 +4576,7 @@ namespace HttpServer
             if (!baseclient->FileExists(path))
             {
                 activity.fail(baseclient->LastResponse());
-                failed(res, 200, baseclient->LastResponse());
+                failed(res, 200, std::string("Diagnostic: remote file size - ") + baseclient->LastResponse());
                 return;
             }
             baseclient->Head(path, &header, sizeof(pkg_header));
