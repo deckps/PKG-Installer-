@@ -4555,38 +4555,53 @@ namespace HttpServer
             Activities::Item(activity.id, filehost->GetUrl());
 
             std::string download_url = filehost->GetDownloadUrl();
+            delete(filehost);
             if (download_url.empty())
             {
                 activity.fail(lang_strings[STR_CANT_EXTRACT_URL_MSG]);
                 failed(res, 200, lang_strings[STR_CANT_EXTRACT_URL_MSG]);
                 return;
             }
-            delete(filehost);
 
-			size_t scheme_pos = download_url.find("://");
-			size_t root_pos = download_url.find("/", scheme_pos + 3);
-			std::string host = download_url.substr(0, root_pos);
-			std::string path = download_url.substr(root_pos);
-            pkg_header header;
-            uint64_t file_size;
+            size_t scheme_pos = download_url.find("://");
+            size_t root_pos = scheme_pos == std::string::npos ? std::string::npos : download_url.find("/", scheme_pos + 3);
+            if ((download_url.compare(0, 7, "http://") != 0 && download_url.compare(0, 8, "https://") != 0) ||
+                root_pos == std::string::npos || root_pos == scheme_pos + 3)
+            {
+                const char *message = "Expected a valid HTTP or HTTPS file URL";
+                activity.fail(message);
+                failed(res, 200, message);
+                return;
+            }
+            std::string host = download_url.substr(0, root_pos);
+            std::string path = download_url.substr(root_pos);
+            pkg_header header{};
+            uint64_t file_size = 0;
 
             BaseClient *baseclient = new BaseClient();
             baseclient->Connect(host, "", "");
-            
-            if (!baseclient->FileExists(path))
+
+            if (!baseclient->Size(path, &file_size) || file_size == 0)
             {
-                activity.fail(baseclient->LastResponse());
-                failed(res, 200, baseclient->LastResponse());
+                const char *message = "Cannot verify file size or access the remote file";
+                activity.fail(message);
+                failed(res, 200, message);
+                delete baseclient;
                 return;
             }
-            baseclient->Head(path, &header, sizeof(pkg_header));
-            baseclient->Size(path, &file_size);
-
-            FileHost::AddCacheDownloadUrl(hash, download_url);
-            std::string title = INSTALLER::GetRemotePkgTitle(baseclient, path, &header);
+            if (!baseclient->Head(path, &header, sizeof(header)))
+            {
+                const char *message = "Cannot read remote file header; check link availability and Range support";
+                activity.fail(message);
+                failed(res, 200, message);
+                delete baseclient;
+                return;
+            }
 
             if (BE32(header.pkg_magic) == PKG_MAGIC)
             {
+                FileHost::AddCacheDownloadUrl(hash, download_url);
+                std::string title = INSTALLER::GetRemotePkgTitle(baseclient, path, &header);
                 if (!enable_rpi)
                 {
                     // Same as the console's InstallLocalUrlPkgThread: fetch the
