@@ -374,8 +374,16 @@ int BaseClient::Head(const std::string &path, void *buffer, uint64_t len)
                                    return true;
                                }))
     {
-        if (body.size() < len)
+        if (res->status != 200 && res->status != 206)
+        {
+            snprintf(this->response, sizeof(this->response), "%d - %s", res->status, detail::status_message(res->status));
             return 0;
+        }
+        if (body.size() != len)
+        {
+            snprintf(this->response, sizeof(this->response), "Incomplete remote file header");
+            return 0;
+        }
         memcpy(buffer, body.data(), len);
         return 1;
     }
