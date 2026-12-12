@@ -1,8 +1,8 @@
-name: Build minimal PKG Installer
+name: Build experimental HTTP diagnostics PKG
 on:
   workflow_dispatch:
   push:
-    branches: [pkg-installer-minimal]
+    branches: [http-diagnostics-lab]
 permissions:
   contents: read
   actions: read
@@ -194,6 +194,6 @@ jobs:
           test -n "$(find build -name '*.pkg' -print -quit)"
       - uses: actions/upload-artifact@v4
         with:
-          name: PKG-Installer-minimal-test
+          name: PKG-Installer-HTTP-Diagnostics
           path: build/*.pkg
           if-no-files-found: error
