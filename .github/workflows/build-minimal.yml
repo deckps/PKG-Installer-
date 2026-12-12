@@ -49,12 +49,115 @@ jobs:
         run: |
           find "$OPENORBIS" -name SDL_version.h -exec grep -E '^#define SDL_(MAJOR_VERSION|MINOR_VERSION|PATCHLEVEL)' {} \;
           find "$OPENORBIS" -name SDL_render.h -exec grep -H SDL_RenderGeometryRaw {} \;
-      - uses: actions/download-artifact@v4
+      - name: Restore PS4-OpenSSL-curl-test
+        uses: actions/download-artifact@v4
         with:
-          name: restored-ps4-libraries
-          run-id: 47489823364
-          github-token: ${{ github.token }}
-          path: ps4-libraries
+          name: PS4-OpenSSL-curl-test
+          run-id: 46911378907
+          repository: deckps/Dark-PKG-Installer
+          github-token: ${{ secrets.EZ_ARTIFACT_TOKEN || github.token }}
+          path: ps4-libraries/PS4-OpenSSL-curl-test
+      - name: Restore ps4-lexbor-test
+        uses: actions/download-artifact@v4
+        with:
+          name: ps4-lexbor-test
+          run-id: 46911821062
+          repository: deckps/Dark-PKG-Installer
+          github-token: ${{ secrets.EZ_ARTIFACT_TOKEN || github.token }}
+          path: ps4-libraries/ps4-lexbor-test
+      - name: Restore ps4-bz2-test
+        uses: actions/download-artifact@v4
+        with:
+          name: ps4-bz2-test
+          run-id: 46911821062
+          repository: deckps/Dark-PKG-Installer
+          github-token: ${{ secrets.EZ_ARTIFACT_TOKEN || github.token }}
+          path: ps4-libraries/ps4-bz2-test
+      - name: Restore ps4-lz4-test
+        uses: actions/download-artifact@v4
+        with:
+          name: ps4-lz4-test
+          run-id: 46911821062
+          repository: deckps/Dark-PKG-Installer
+          github-token: ${{ secrets.EZ_ARTIFACT_TOKEN || github.token }}
+          path: ps4-libraries/ps4-lz4-test
+      - name: Restore ps4-nfs-test
+        uses: actions/download-artifact@v4
+        with:
+          name: ps4-nfs-test
+          run-id: 46911821062
+          repository: deckps/Dark-PKG-Installer
+          github-token: ${{ secrets.EZ_ARTIFACT_TOKEN || github.token }}
+          path: ps4-libraries/ps4-nfs-test
+      - name: Restore ps4-jbc-test
+        uses: actions/download-artifact@v4
+        with:
+          name: ps4-jbc-test
+          run-id: 46913896996
+          repository: deckps/Dark-PKG-Installer
+          github-token: ${{ secrets.EZ_ARTIFACT_TOKEN || github.token }}
+          path: ps4-libraries/ps4-jbc-test
+      - name: Restore ps4-ssh2-test
+        uses: actions/download-artifact@v4
+        with:
+          name: ps4-ssh2-test
+          run-id: 46913896996
+          repository: deckps/Dark-PKG-Installer
+          github-token: ${{ secrets.EZ_ARTIFACT_TOKEN || github.token }}
+          path: ps4-libraries/ps4-ssh2-test
+      - name: Restore ps4-lzma-test
+        uses: actions/download-artifact@v4
+        with:
+          name: ps4-lzma-test
+          run-id: 46913896996
+          repository: deckps/Dark-PKG-Installer
+          github-token: ${{ secrets.EZ_ARTIFACT_TOKEN || github.token }}
+          path: ps4-libraries/ps4-lzma-test
+      - name: Restore ps4-minizip-test
+        uses: actions/download-artifact@v4
+        with:
+          name: ps4-minizip-test
+          run-id: 46913896996
+          repository: deckps/Dark-PKG-Installer
+          github-token: ${{ secrets.EZ_ARTIFACT_TOKEN || github.token }}
+          path: ps4-libraries/ps4-minizip-test
+      - name: Restore ps4-b2-test
+        uses: actions/download-artifact@v4
+        with:
+          name: ps4-b2-test
+          run-id: 46914597367
+          repository: deckps/Dark-PKG-Installer
+          github-token: ${{ secrets.EZ_ARTIFACT_TOKEN || github.token }}
+          path: ps4-libraries/ps4-b2-test
+      - name: Restore ps4-smb2-test
+        uses: actions/download-artifact@v4
+        with:
+          name: ps4-smb2-test
+          run-id: 46914597367
+          repository: deckps/Dark-PKG-Installer
+          github-token: ${{ secrets.EZ_ARTIFACT_TOKEN || github.token }}
+          path: ps4-libraries/ps4-smb2-test
+      - name: Restore ps4-json-c-test
+        uses: actions/download-artifact@v4
+        with:
+          name: ps4-json-c-test
+          run-id: 46914597367
+          repository: deckps/Dark-PKG-Installer
+          github-token: ${{ secrets.EZ_ARTIFACT_TOKEN || github.token }}
+          path: ps4-libraries/ps4-json-c-test
+      - name: Restore ps4-archive-test
+        uses: actions/download-artifact@v4
+        with:
+          name: ps4-archive-test
+          run-id: 46986368749
+          repository: deckps/Dark-PKG-Installer
+          github-token: ${{ secrets.EZ_ARTIFACT_TOKEN || github.token }}
+          path: ps4-libraries/ps4-archive-test
+      - name: Inventory restored libraries
+        run: |
+          find ps4-libraries -type f | sort
+          test "$(find ps4-libraries -mindepth 1 -maxdepth 1 -type d | wc -l)" -eq 13
+          test -n "$(find ps4-libraries -name '*.a' -print -quit)"
       - name: Restore PS4-specific dependencies
         shell: bash
         run: |
