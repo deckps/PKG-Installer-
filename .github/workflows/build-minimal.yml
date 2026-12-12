@@ -2,7 +2,7 @@ name: Build minimal PKG Installer
 on:
   workflow_dispatch:
   push:
-    branches: [pkg-installer-minimal]
+    branches: [pkg-installer-minimal, experimental-host-validation]
 permissions:
   contents: read
   actions: read
